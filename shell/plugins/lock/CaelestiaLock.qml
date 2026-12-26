@@ -1,8 +1,11 @@
 import QtQuick
 import QtQuick.Effects
+import Qt5Compat.GraphicalEffects
 import Quickshell.Wayland
 import qs.commons
+import qs.ui
 import qs.services
+import qs.ui.m3 as M3
 
 Item {
     id: root
@@ -22,11 +25,14 @@ Item {
     property real contentOpacity: 0
     property real contentScale: 0
     property real backgroundBlur: 0
-    readonly property real targetHeight: Math.max(1, height * Sizes.lockHeightMult)
-    readonly property real targetWidth: targetHeight * Sizes.lockRatio
+    readonly property real lockHeightMult: 0.7
+    readonly property real lockRatio: 16 / 9
+    readonly property real targetHeight: Math.max(1, height * root.lockHeightMult)
+    readonly property real targetWidth: targetHeight * root.lockRatio
     readonly property real compactSize: Math.min(Metrics.lockIconPanelSize, targetHeight)
     readonly property real compactRadius: compactSize / 4
     readonly property real panelRadius: Metrics.lockCardRadius * 1.5
+    readonly property bool contentMaskActive: root.contentOpacity > 0 && (root.isExiting || root.morphProgress < 0.999 || root.contentScale < 0.999)
 
     function resolveSnapshot() {
         if (!componentReady || snapshotResolved || !root.screen || !root.screen.name)
@@ -163,80 +169,64 @@ Item {
         running: false
         onFinished: root.focusAuth()
 
-        NumberAnimation {
+        M3.EffectsAnim {
+            speed: M3Motion.slow
             target: root
             property: "backgroundBlur"
             to: 1
-            duration: Appearance.animation.standardLarge.duration
-            easing.type: Appearance.animation.standardLarge.type
-            easing.bezierCurve: Appearance.animation.standardLarge.bezierCurve
         }
 
         SequentialAnimation {
             ParallelAnimation {
-                NumberAnimation {
+                M3.SpatialAnim {
+                    speed: M3Motion.fast
                     target: root
                     property: "containerScale"
                     to: 1
-                    duration: Appearance.animation.expressiveFastSpatial.duration
-                    easing.type: Appearance.animation.expressiveFastSpatial.type
-                    easing.bezierCurve: Appearance.animation.expressiveFastSpatial.bezierCurve
                 }
 
-                NumberAnimation {
+                M3.SpatialAnim {
+                    speed: M3Motion.fast
                     target: root
                     property: "containerRotation"
                     to: 360
-                    duration: Appearance.animation.expressiveFastSpatial.duration
-                    easing.type: Appearance.animation.standardAccel.type
-                    easing.bezierCurve: Appearance.animation.standardAccel.bezierCurve
                 }
             }
 
             ParallelAnimation {
-                NumberAnimation {
+                M3.SpatialAnim {
+                    speed: M3Motion.normal
                     target: root
                     property: "morphProgress"
                     to: 1
-                    duration: Appearance.animation.expressiveDefaultSpatial.duration
-                    easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                    easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
                 }
 
-                NumberAnimation {
+                M3.SpatialAnim {
+                    speed: M3Motion.fast
                     target: lockIcon
                     property: "rotation"
                     to: 360
-                    duration: Appearance.animation.standard.duration
-                    easing.type: Appearance.animation.standardDecel.type
-                    easing.bezierCurve: Appearance.animation.standardDecel.bezierCurve
                 }
 
-                NumberAnimation {
+                M3.EffectsAnim {
+                    speed: M3Motion.fast
                     target: lockIcon
                     property: "opacity"
                     to: 0
-                    duration: Appearance.animation.standard.duration
-                    easing.type: Appearance.animation.standard.type
-                    easing.bezierCurve: Appearance.animation.standard.bezierCurve
                 }
 
-                NumberAnimation {
+                M3.EffectsAnim {
+                    speed: M3Motion.fast
                     target: root
                     property: "contentOpacity"
                     to: 1
-                    duration: Appearance.animation.standard.duration
-                    easing.type: Appearance.animation.standard.type
-                    easing.bezierCurve: Appearance.animation.standard.bezierCurve
                 }
 
-                NumberAnimation {
+                M3.SpatialAnim {
+                    speed: M3Motion.normal
                     target: root
                     property: "contentScale"
                     to: 1
-                    duration: Appearance.animation.expressiveDefaultSpatial.duration
-                    easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                    easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
                 }
             }
         }
@@ -261,6 +251,7 @@ Item {
             anchors.centerIn: parent
             text: "lock"
             rotation: 180
+            renderType: Fonts.renderType === Text.CurveRendering ? Text.CurveRendering : Text.QtRendering
             color: Appearance.colors.colOnSurface
             font.family: Fonts.materialSymbolsRounded
             font.pixelSize: root.compactSize * 0.56
@@ -269,17 +260,34 @@ Item {
             verticalAlignment: Text.AlignVCenter
         }
 
-        LockContent {
-            id: lockContent
+        Item {
+            id: contentClip
 
-            anchors.centerIn: parent
-            width: root.targetWidth - Metrics.lockOuterPadding * 2
-            height: root.targetHeight - Metrics.lockOuterPadding * 2
-            context: root.context
-            screenHeight: root.height
-            opacity: root.contentOpacity
-            scale: root.contentScale
-            visible: opacity > 0 || root.morphProgress > 0.96
+            anchors.fill: parent
+            clip: true
+            layer.enabled: root.contentMaskActive
+            layer.effect: OpacityMask {
+                maskSource: Rectangle {
+                    width: contentClip.width
+                    height: contentClip.height
+                    radius: morphContainer.radius
+                    color: "white"
+                    antialiasing: true
+                }
+            }
+
+            LockContent {
+                id: lockContent
+
+                anchors.centerIn: parent
+                width: root.targetWidth - Metrics.lockOuterPadding * 2
+                height: root.targetHeight - Metrics.lockOuterPadding * 2
+                context: root.context
+                screenHeight: root.height
+                opacity: root.contentOpacity
+                scale: root.contentScale
+                visible: opacity > 0 || root.morphProgress > 0.96
+            }
         }
 
         layer.effect: MultiEffect {
@@ -301,73 +309,59 @@ Item {
         }
 
         ParallelAnimation {
-            NumberAnimation {
+            M3.SpatialAnim {
+                speed: M3Motion.normal
                 target: root
                 property: "morphProgress"
                 to: 0
-                duration: Appearance.animation.expressiveDefaultSpatial.duration
-                easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
             }
 
-            NumberAnimation {
+            M3.SpatialAnim {
+                speed: M3Motion.normal
                 target: root
                 property: "contentScale"
                 to: 0
-                duration: Appearance.animation.expressiveDefaultSpatial.duration
-                easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
             }
 
-            NumberAnimation {
+            M3.EffectsAnim {
+                speed: M3Motion.fast
                 target: root
                 property: "contentOpacity"
                 to: 0
-                duration: Appearance.animation.standardSmall.duration
-                easing.type: Appearance.animation.standardSmall.type
-                easing.bezierCurve: Appearance.animation.standardSmall.bezierCurve
             }
 
-            NumberAnimation {
+            M3.EffectsAnim {
+                speed: M3Motion.slow
                 target: lockIcon
                 property: "opacity"
                 to: 1
-                duration: Appearance.animation.standardLarge.duration
-                easing.type: Appearance.animation.standardLarge.type
-                easing.bezierCurve: Appearance.animation.standardLarge.bezierCurve
             }
 
-            NumberAnimation {
+            M3.SpatialAnim {
+                speed: M3Motion.fast
                 target: lockIcon
                 property: "rotation"
                 to: 360
-                duration: Appearance.animation.standard.duration
-                easing.type: Appearance.animation.standardDecel.type
-                easing.bezierCurve: Appearance.animation.standardDecel.bezierCurve
             }
 
-            NumberAnimation {
+            M3.EffectsAnim {
+                speed: M3Motion.slow
                 target: root
                 property: "backgroundBlur"
                 to: 0
-                duration: Appearance.animation.standardLarge.duration
-                easing.type: Appearance.animation.standardLarge.type
-                easing.bezierCurve: Appearance.animation.standardLarge.bezierCurve
             }
         }
 
         SequentialAnimation {
             PauseAnimation {
-                duration: Animations.durations.small
+                duration: M3Motion.scaledDuration(M3Motion.effectsSpec(M3Motion.normal).duration)
             }
 
-            NumberAnimation {
+            M3.EffectsAnim {
+                speed: M3Motion.fast
                 target: morphContainer
                 property: "opacity"
                 to: 0
-                duration: Appearance.animation.standard.duration
-                easing.type: Appearance.animation.standard.type
-                easing.bezierCurve: Appearance.animation.standard.bezierCurve
             }
         }
     }

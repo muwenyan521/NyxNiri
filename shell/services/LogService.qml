@@ -3,7 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.app
 
 // LogService — the shell's single logging front door. Every domain logs
 // through here instead of bare console.*: callers get level + domain tags,
@@ -61,10 +60,8 @@ Singleton {
 
     function _append(level, domain, message) {
         const now = new Date();
-        const stamp = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0")
-              + ":" + String(now.getSeconds()).padStart(2, "0");
-        const line = stamp + " [" + level + "] " + domain + ": " + String(message === undefined ? "" :
-                                                                                                  message);
+        const stamp = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0") + ":" + String(now.getSeconds()).padStart(2, "0");
+        const line = stamp + " [" + level + "] " + domain + ": " + String(message === undefined ? "" : message);
         root._ring.push(line);
         if (root._ring.length > root.ringCapacity)
             root._ring.splice(0, root._ring.length - root.ringCapacity);
@@ -83,15 +80,17 @@ Singleton {
         if (!root._firstFlush)
             return;
         root._firstFlush = false;
-        rotatePrevious.running = true;
+        ensureDir.running = true;
     }
 
-    // Runs at construction, long before the first debounced flush.
+    // Lazy: the log directory is created by the same one-shot process that
+    // rotates the previous session, right before the first write. No process
+    // is spawned at construction. Two chained argv-array processes, no shell.
     Process {
         id: ensureDir
 
         command: ["mkdir", "-p", root.logDir]
-        running: true
+        onExited: rotatePrevious.running = true
     }
 
     Process {
@@ -113,7 +112,7 @@ Singleton {
             // The previous session's log must be rotated out BEFORE the
             // first write of this one, or the mv races the fresh file.
             if (root._firstFlush)
-                rotatePrevious.running = true;
+                root._settlePreviousSession();
             else
                 root._write();
         }

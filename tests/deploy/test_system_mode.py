@@ -5,16 +5,13 @@ PATH occlusion warning, safe_git_pull system branch, and ensure_nyxuri_symlink
 no-op in system mode.
 """
 
-import io
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import nyxuri.core as core
-import nyxuri.tui as tui
+import nyxuri.system.env as core
 from tests.utils import TempEnv
 
 
@@ -120,7 +117,7 @@ class TestCliLinkOwnership(unittest.TestCase):
         self._ctx.__exit__()
 
     def _uninstall_cli(self):
-        from nyxuri.state.uninstall import uninstall_nyxuri
+        from nyxuri.host.uninstall import uninstall_nyxuri
 
         with patch("sys.stdin.isatty", return_value=False), \
              patch("builtins.print"):
@@ -174,32 +171,6 @@ class TestCliLinkOwnership(unittest.TestCase):
         self._uninstall_cli()
         self.assertFalse(self.target.is_symlink(), "adopted link is cleanly removed on uninstall")
 
-    def test_pre_km5_installer_link_is_healed_to_launcher(self):
-        """One-generation heal: links owned by the pre-KM5 entry (which pointed
-        at install.sh, then the launcher itself) are re-pointed to the launcher."""
-        self.target.symlink_to(self.env.repo_dir / "install.sh")
-        core.ensure_nyxuri_symlink()
-        self.assertEqual(
-            self.target.resolve(strict=False),
-            (self.env.repo_dir / "nyxuri" / "launcher.sh").resolve(strict=False),
-        )
-        marker = self.env.state_dir / "nyxuri.link"
-        self.assertTrue(marker.is_file())
-
-    def test_dangling_nyxniri_cache_link_is_healed(self):
-        # User previously ran remote cache script, but cache was cleared or missing
-        dangling_target = self.env.cache_dir / "install.sh"
-        self.target.symlink_to(dangling_target)
-        self.assertFalse(self.target.exists(), "must be a dangling link initially")
-        core.ensure_nyxuri_symlink()
-        self.assertEqual(
-            self.target.resolve(strict=False),
-            (self.env.repo_dir / "nyxuri" / "launcher.sh").resolve(strict=False),
-            "dangling NyxNiri link must be healed to the current launcher",
-        )
-        marker = self.env.state_dir / "nyxuri.link"
-        self.assertTrue(marker.is_file())
-
     def test_dangling_expected_link_is_removed(self):
         source = self.env.home / "old-nyxuri"
         source.mkdir()
@@ -251,7 +222,7 @@ class TestCliLinkOwnership(unittest.TestCase):
 
     def test_xdg_state_home_outside_home_is_isolated(self):
         import os
-        from nyxuri.core import Environment
+        from nyxuri.system.env import Environment
         with patch.dict(os.environ, {"XDG_STATE_HOME": "/some/foreign/home/.local/state"}):
             env = Environment()
             self.assertEqual(
@@ -282,15 +253,15 @@ class TestSafeGitPullSystemBranch(unittest.TestCase):
         self._ctx.__exit__()
 
     def test_system_mode_returns_none_without_git_dir(self):
-        from nyxuri.pkg.net import safe_git_pull
-        with patch("nyxuri.pkg.net.shutil.which", return_value="/usr/bin/git"), \
+        from nyxuri.system.net import safe_git_pull
+        with patch("nyxuri.system.net.shutil.which", return_value="/usr/bin/git"), \
              patch("builtins.print"):
             result = safe_git_pull(self._ctx.env.repo_dir)
         self.assertIsNone(result, "system mode must skip git pull (return None)")
 
     def test_system_mode_pinned_checkout_returns_none_without_git_dir(self):
-        from nyxuri.pkg.net import safe_git_checkout_ref
-        with patch("nyxuri.pkg.net.shutil.which", return_value="/usr/bin/git"), \
+        from nyxuri.system.net import safe_git_checkout_ref
+        with patch("nyxuri.system.net.shutil.which", return_value="/usr/bin/git"), \
              patch("builtins.print"):
             result = safe_git_checkout_ref(self._ctx.env.repo_dir, "v1.2.3")
         self.assertIsNone(result, "system mode must skip pinned checkout (return None)")
@@ -329,39 +300,6 @@ class TestRemovePath(unittest.TestCase):
         target = Path("/nonexistent/nyxuri-does-not-exist")
         core.remove_path(target)
         self.assertFalse(target.exists())
-
-
-class TestRawInputMode(unittest.TestCase):
-    """raw_input_mode no-ops on non-tty stdin (tests rely on this); drain discards bytes."""
-
-    def test_noop_on_non_tty_stdin(self):
-        with tui.raw_input_mode(tui.stdin_fd()):
-            pass
-        self.assertTrue(True)
-
-    def test_noop_on_stdin_without_fileno(self):
-        class NoFileno:
-            def isatty(self):
-                return True
-
-            def fileno(self):
-                raise io.UnsupportedOperation("redirected stdin is pseudofile")
-
-        with patch.object(sys, "stdin", NoFileno()):
-            self.assertIsNone(tui.stdin_fd())
-            with tui.raw_input_mode(tui.stdin_fd()):
-                pass
-        self.assertTrue(True)
-
-    def test_drain_pending_discards_pipe_bytes(self):
-        r, w = os.pipe()
-        os.write(w, b"abc")
-        os.close(w)
-        tui._drain_pending(r)  # must drain "abc" without blocking, then return at EOF
-        self.assertEqual(os.read(r, 64), b"")  # fully drained (EOF)
-
-    def test_drain_stdin_noop_on_non_tty(self):
-        tui.drain_stdin()  # guarded by isatty() → no-op, no raise/block
 
 
 if __name__ == "__main__":

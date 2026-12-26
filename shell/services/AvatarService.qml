@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.commons
-import qs.app
 import qs.commons.i18n
 
 Singleton {
@@ -28,6 +27,7 @@ Singleton {
 
         pendingSource = source;
         busy = true;
+        copyProcess.finished = false;
         copyProcess.command = ["cp", "--", source, avatarPath];
         copyProcess.running = true;
     }
@@ -35,21 +35,28 @@ Singleton {
     Process {
         id: copyProcess
 
-        onExited: exitCode => {
+        property bool finished: false
+
+        onRunningChanged: if (!running && !finished)
+            Qt.callLater(copyProcess.finish)
+
+        function finish(exitCode) {
+            if (copyProcess.finished)
+                return;
+            copyProcess.finished = true;
             root.busy = false;
             if (exitCode === 0) {
                 root.revision += 1;
                 root.updateFinished(true, I18n.tr("Avatar updated"));
-                ActionGateway.execute(["notify-send", "-a", "quickshell", "-u", "low", I18n.tr(
-                                           "Avatar updated"), root.pendingSource], "avatar:update-success");
+                ActionGateway.execute(["notify-send", "-a", "quickshell", "-u", "low", I18n.tr("Avatar updated"), root.pendingSource], "avatar:update-success");
             } else {
                 root.updateFinished(false, I18n.tr("Could not update avatar"));
-                ActionGateway.execute(["notify-send", "-a", "quickshell", "-u", "critical", I18n.tr(
-                                           "Avatar update failed"), root.pendingSource],
-                                      "avatar:update-failed");
+                ActionGateway.execute(["notify-send", "-a", "quickshell", "-u", "critical", I18n.tr("Avatar update failed"), root.pendingSource], "avatar:update-failed");
             }
             root.pendingSource = "";
         }
+
+        onExited: exitCode => copyProcess.finish(exitCode)
     }
 
     Component.onDestruction: {

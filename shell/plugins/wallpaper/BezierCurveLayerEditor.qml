@@ -4,11 +4,12 @@ import QtQuick.Controls.Material
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
-import qs.app
 import qs.commons
 import qs.ui
 import qs.services
 import qs.commons.i18n
+import "BezierCurveMath.js" as BezierCurveMath
+import qs.ui.m3 as M3
 
 FloatingWindow {
     id: root
@@ -57,142 +58,55 @@ FloatingWindow {
     signal curveEdited(var nextCurve)
 
     function clamp(value, minValue, maxValue) {
-        return Math.max(minValue, Math.min(maxValue, value));
+        return BezierCurveMath.clamp(value, minValue, maxValue);
     }
 
     function defaultCurve() {
-        return [0.43, 1.19, 1.0, 0.4, 1, 1];
+        return BezierCurveMath.defaultCurve();
     }
 
     function normalizeCurve(source) {
-        const defaults = defaultCurve();
-        const next = [];
-        for (let i = 0; i < 6; i += 1) {
-            const value = source && source.length > i ? Number(source[i]) : defaults[i];
-            next.push(isFinite(value) ? value : defaults[i]);
-        }
-        next[4] = 1;
-        next[5] = 1;
-        return next;
+        return BezierCurveMath.normalizeCurve(source);
     }
 
     function dimensionValue(t, p1, p2) {
-        const u = 1 - t;
-        return 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t;
+        return BezierCurveMath.dimensionValue(t, p1, p2);
     }
 
     function dimensionWithinUnit(p1, p2) {
-        if (!isFinite(p1) || !isFinite(p2))
-            return false;
-
-        const epsilon = 0.0001;
-        const values = [0, 1];
-        const a = 3 * p1 - 3 * p2 + 1;
-        const b = -4 * p1 + 2 * p2;
-        const c = p1;
-
-        function addRoot(t) {
-            if (isFinite(t) && t > epsilon && t < 1 - epsilon)
-                values.push(dimensionValue(t, p1, p2));
-        }
-
-        if (Math.abs(a) < 0.000001) {
-            if (Math.abs(b) >= 0.000001)
-                addRoot(-c / b);
-        } else {
-            const discriminant = b * b - 4 * a * c;
-            if (discriminant >= -epsilon) {
-                const root = Math.sqrt(Math.max(0, discriminant));
-                addRoot((-b + root) / (2 * a));
-                addRoot((-b - root) / (2 * a));
-            }
-        }
-
-        for (let i = 0; i < values.length; i += 1) {
-            if (values[i] < -epsilon || values[i] > 1 + epsilon)
-                return false;
-        }
-        return true;
+        return BezierCurveMath.dimensionWithinUnit(p1, p2);
     }
 
     function dimensionMonotonicIncreasing(p1, p2) {
-        if (!isFinite(p1) || !isFinite(p2))
-            return false;
-
-        const epsilon = 0.0001;
-        const a = 3 * p1 - 3 * p2 + 1;
-        const b = -4 * p1 + 2 * p2;
-        const c = p1;
-        const values = [c, a + b + c];
-
-        if (Math.abs(a) >= 0.000001) {
-            const t = -b / (2 * a);
-            if (t > epsilon && t < 1 - epsilon)
-                values.push(a * t * t + b * t + c);
-        }
-
-        for (let i = 0; i < values.length; i += 1) {
-            if (values[i] < -epsilon)
-                return false;
-        }
-        return true;
+        return BezierCurveMath.dimensionMonotonicIncreasing(p1, p2);
     }
 
     function dimensionAllowed(p1, p2, requireFunction) {
-        return dimensionWithinUnit(p1, p2) && (!requireFunction || dimensionMonotonicIncreasing(p1, p2));
+        return BezierCurveMath.dimensionAllowed(p1, p2, requireFunction);
     }
 
     function curveWithinUnit(curve) {
-        const next = normalizeCurve(curve);
-        return dimensionAllowed(next[0], next[2], true) && dimensionAllowed(next[1], next[3], false);
+        return BezierCurveMath.curveWithinUnit(curve);
     }
 
     function constrainedDimension(current, target, fixed, movingFirst, requireFunction) {
-        if (!isFinite(target))
-            return current;
-
-        function isValid(value) {
-            return movingFirst ? dimensionAllowed(value, fixed, requireFunction) : dimensionAllowed(fixed,
-                                                                                                    value, requireFunction);
-        }
-
-        if (isValid(target))
-            return target;
-
-        if (!isValid(current))
-            return current;
-
-        let valid = current;
-        let invalid = target;
-        for (let i = 0; i < 24; i += 1) {
-            const middle = (valid + invalid) / 2;
-            if (isValid(middle))
-                valid = middle;
-            else
-                invalid = middle;
-        }
-        return valid;
+        return BezierCurveMath.constrainedDimension(current, target, fixed, movingFirst, requireFunction);
     }
 
     function safeCurve(source) {
-        const next = normalizeCurve(source);
-        return curveWithinUnit(next) ? next : defaultCurve();
+        return BezierCurveMath.safeCurve(source);
     }
 
     function formatNumber(value) {
-        const rounded = Math.round(value * 1000) / 1000;
-        return rounded.toFixed(3).replace(/\.?0+$/, "");
+        return BezierCurveMath.formatNumber(value);
     }
 
     function curveText(curve) {
-        const c = normalizeCurve(curve || workingCurve);
-        return formatNumber(c[0]) + ", " + formatNumber(c[1]) + ", " + formatNumber(c[2]) + ", " + formatNumber(
-                    c[3]);
+        return BezierCurveMath.curveText(curve, workingCurve);
     }
 
     function copyCurve() {
-        ActionGateway.execute(["wl-copy", curveText([renderX1, renderY1, renderX2, renderY2, 1, 1])],
-                              "settings:bezier-layer-copy");
+        ActionGateway.execute(["wl-copy", curveText([renderX1, renderY1, renderX2, renderY2, 1, 1])], "settings:bezier-layer-copy");
     }
 
     function p1() {
@@ -228,14 +142,11 @@ FloatingWindow {
     }
 
     function cubicCoord(t, a, b) {
-        const u = 1 - t;
-        return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t;
+        return BezierCurveMath.cubicCoord(t, a, b);
     }
 
     function curvePoint(t) {
-        const first = p1();
-        const second = p2();
-        return [cubicCoord(t, first[0], second[0]), cubicCoord(t, first[1], second[1])];
+        return BezierCurveMath.pointForCurve(t, p1(), p2());
     }
 
     function hitTest(mouseX, mouseY) {
@@ -268,31 +179,11 @@ FloatingWindow {
     }
 
     function setControlPoint(index, x, y) {
-        const next = normalizeCurve(workingCurve);
-        if (index === 0) {
-            next[0] = constrainedDimension(next[0], x, next[2], true, true);
-            next[1] = constrainedDimension(next[1], y, next[3], true, false);
-        } else {
-            next[2] = constrainedDimension(next[2], x, next[0], false, true);
-            next[3] = constrainedDimension(next[3], y, next[1], false, false);
-        }
-        setDraftCurve(next);
+        setDraftCurve(BezierCurveMath.constrainControlPoint(workingCurve, index, x, y));
     }
 
     function parseCurveText(text) {
-        const parts = String(text || "").trim().split(",");
-        if (parts.length !== 4)
-            return null;
-
-        const next = [];
-        for (let i = 0; i < 4; i += 1) {
-            const value = Number(parts[i].trim());
-            if (!isFinite(value))
-                return null;
-            next.push(value);
-        }
-        const curve = [next[0], next[1], next[2], next[3], 1, 1];
-        return curveWithinUnit(curve) ? curve : null;
+        return BezierCurveMath.parseCurveText(text);
     }
 
     function applyManualInput() {
@@ -319,8 +210,7 @@ FloatingWindow {
     function resetView() {
         if (editorCanvas.width <= 0 || editorCanvas.height <= 0)
             return;
-        pixelsPerUnit = Math.max(140, Math.min(280, Math.min(editorCanvas.width, editorCanvas.height)
-                                               * 0.46));
+        pixelsPerUnit = Math.max(140, Math.min(280, Math.min(editorCanvas.width, editorCanvas.height) * 0.46));
         panX = 0;
         panY = 0;
         editorCanvas.requestPaint();
@@ -429,8 +319,7 @@ FloatingWindow {
         property: "playhead"
         easing.type: Easing.Linear
         onStopped: {
-            if ((root.playbackDirection > 0 && root.playhead >= 1) || (root.playbackDirection < 0
-                                                                       && root.playhead <= 0))
+            if ((root.playbackDirection > 0 && root.playhead >= 1) || (root.playbackDirection < 0 && root.playhead <= 0))
                 root.playing = false;
         }
     }
@@ -438,40 +327,36 @@ FloatingWindow {
     ParallelAnimation {
         id: curveAnimation
 
-        NumberAnimation {
+        M3.SpatialAnim {
+            speed: M3Motion.normal
+            schemeOverride: "standard"
             target: root
             property: "renderX1"
             to: root.animationTargetCurve[0]
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
         }
 
-        NumberAnimation {
+        M3.SpatialAnim {
+            speed: M3Motion.normal
+            schemeOverride: "standard"
             target: root
             property: "renderY1"
             to: root.animationTargetCurve[1]
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
         }
 
-        NumberAnimation {
+        M3.SpatialAnim {
+            speed: M3Motion.normal
+            schemeOverride: "standard"
             target: root
             property: "renderX2"
             to: root.animationTargetCurve[2]
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
         }
 
-        NumberAnimation {
+        M3.SpatialAnim {
+            speed: M3Motion.normal
+            schemeOverride: "standard"
             target: root
             property: "renderY2"
             to: root.animationTargetCurve[3]
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
         }
 
         onStopped: root.workingCurve = root.animationTargetCurve
@@ -488,7 +373,6 @@ FloatingWindow {
             id: dialogBackground
 
             anchors.fill: parent
-            radius: Appearance.rounding.normal
             color: BlurService.backgroundColor(Appearance.m3colors.m3surfaceContainerLow)
             antialiasing: true
         }
@@ -537,7 +421,7 @@ FloatingWindow {
                 }
 
                 ctx.save();
-                roundedPath(0, 0, w, h, Appearance.rounding.normal - 1);
+                roundedPath(0, 0, w, h, M3Tokens.innerRadius(M3Tokens.shape.medium, 1));
                 ctx.clip();
 
                 ctx.fillStyle = Appearance.m3colors.m3surfaceContainerLowest;
@@ -547,18 +431,14 @@ FloatingWindow {
                 const maxX = root.worldX(w);
                 const minY = root.worldY(h);
                 const maxY = root.worldY(0);
-                const step = root.pixelsPerUnit >= 320 ? 0.1 : root.pixelsPerUnit >= 160 ? 0.25 :
-                                                                                           root.pixelsPerUnit
-                                                                                           >= 80 ? 0.5 : 1;
+                const step = root.pixelsPerUnit >= 320 ? 0.1 : root.pixelsPerUnit >= 160 ? 0.25 : root.pixelsPerUnit >= 80 ? 0.5 : 1;
 
                 function drawGridLines(gridStep, major) {
                     const xStart = Math.floor(minX / gridStep) * gridStep;
                     const xEnd = Math.ceil(maxX / gridStep) * gridStep;
                     const yStart = Math.floor(minY / gridStep) * gridStep;
                     const yEnd = Math.ceil(maxY / gridStep) * gridStep;
-                    ctx.strokeStyle = major ? Appearance.applyAlpha(Appearance.colors.colOnSurfaceVariant,
-                                                                    0.24) : Appearance.applyAlpha(
-                                                  Appearance.colors.colOnSurfaceVariant, 0.10);
+                    ctx.strokeStyle = major ? Appearance.applyAlpha(Appearance.colors.colOnSurfaceVariant, 0.24) : Appearance.applyAlpha(Appearance.colors.colOnSurfaceVariant, 0.10);
                     ctx.lineWidth = major ? 1.1 : 0.8;
                     ctx.beginPath();
                     for (let x = xStart; x <= xEnd + gridStep / 2; x += gridStep) {
@@ -649,8 +529,7 @@ FloatingWindow {
                 function drawControlPoint(x, y, selected) {
                     const side = selected ? 17 : 15;
                     ctx.fillStyle = Appearance.m3colors.m3surfaceContainerLowest;
-                    ctx.strokeStyle = selected ? Appearance.colors.colTertiary :
-                                                 Appearance.colors.colSecondary;
+                    ctx.strokeStyle = selected ? Appearance.colors.colTertiary : Appearance.colors.colSecondary;
                     ctx.lineWidth = selected ? 2.7 : 2.2;
                     ctx.beginPath();
                     ctx.rect(x - side / 2, y - side / 2, side, side);
@@ -672,10 +551,7 @@ FloatingWindow {
             acceptedButtons: Qt.LeftButton
             hoverEnabled: true
             preventStealing: true
-            cursorShape: root.activePoint >= 0 || root.panning ? Qt.ClosedHandCursor : root.hitTest(mouseX,
-                                                                                                    mouseY)
-                                                                 >= 0 ? Qt.PointingHandCursor :
-                                                                        Qt.OpenHandCursor
+            cursorShape: root.activePoint >= 0 || root.panning ? Qt.ClosedHandCursor : root.hitTest(mouseX, mouseY) >= 0 ? Qt.PointingHandCursor : Qt.OpenHandCursor
 
             onPressed: mouse => {
                 const hit = root.hitTest(mouse.x, mouse.y);
@@ -721,10 +597,8 @@ FloatingWindow {
                 const beforeY = root.worldY(wheel.y);
                 const factor = wheel.angleDelta.y > 0 ? 1.12 : 0.89;
                 root.pixelsPerUnit = Math.max(48, Math.min(720, root.pixelsPerUnit * factor));
-                root.panX = wheel.x - (editorCanvas.width / 2 - root.pixelsPerUnit / 2) - beforeX
-                        * root.pixelsPerUnit;
-                root.panY = wheel.y + beforeY * root.pixelsPerUnit - editorCanvas.height / 2
-                        - root.pixelsPerUnit / 2;
+                root.panX = wheel.x - (editorCanvas.width / 2 - root.pixelsPerUnit / 2) - beforeX * root.pixelsPerUnit;
+                root.panY = wheel.y + beforeY * root.pixelsPerUnit - editorCanvas.height / 2 - root.pixelsPerUnit / 2;
                 wheel.accepted = true;
                 editorCanvas.requestPaint();
             }
@@ -744,26 +618,26 @@ FloatingWindow {
                 id: infoColumn
 
                 anchors.fill: parent
-                spacing: 2
+                spacing: M3Tokens.dp(2)
 
-                Text {
+                StyledText {
                     Layout.fillWidth: true
                     text: "P1 " + root.formatNumber(root.renderX1) + ", " + root.formatNumber(root.renderY1)
-                    color: Appearance.colors.colSubtext
-                    font.family: Fonts.mono
-                    font.pixelSize: 12
+                    color: M3Tokens.color.m3onSurfaceVariant
+                    font.family: M3Tokens.font.mono
+                    font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.monoSmall)
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 9
                     elide: Text.ElideNone
                     wrapMode: Text.NoWrap
                 }
 
-                Text {
+                StyledText {
                     Layout.fillWidth: true
                     text: "P2 " + root.formatNumber(root.renderX2) + ", " + root.formatNumber(root.renderY2)
-                    color: Appearance.colors.colSubtext
-                    font.family: Fonts.mono
-                    font.pixelSize: 12
+                    color: M3Tokens.color.m3onSurfaceVariant
+                    font.family: M3Tokens.font.mono
+                    font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.monoSmall)
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 9
                     elide: Text.ElideNone
@@ -777,28 +651,28 @@ FloatingWindow {
             anchors.top: parent.top
             anchors.rightMargin: 14
             anchors.topMargin: 14
-            spacing: 8
+            spacing: M3Tokens.spacing.small
 
             EditorIconButton {
-                iconName: "content_copy"
+                icon: "content_copy"
                 tooltipText: I18n.tr("Copy")
                 onClicked: root.copyCurve()
             }
 
             EditorIconButton {
-                iconName: "save"
+                icon: "save"
                 tooltipText: I18n.tr("Save")
                 onClicked: root.saveCurve()
             }
 
             EditorIconButton {
-                iconName: "center_focus_strong"
+                icon: "center_focus_strong"
                 tooltipText: I18n.tr("Reset view")
                 onClicked: root.resetView()
             }
 
             EditorIconButton {
-                iconName: "close"
+                icon: "close"
                 tooltipText: I18n.tr("Close")
                 onClicked: root.dismiss()
             }
@@ -817,18 +691,14 @@ FloatingWindow {
             scale: root.manualInputVisible ? 1 : 0.96
 
             Behavior on opacity {
-                NumberAnimation {
-                    duration: Appearance.animation.expressiveEffects.duration
-                    easing.type: Appearance.animation.expressiveEffects.type
-                    easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
+                M3.EffectsAnim {
+                    speed: M3Motion.fast
                 }
             }
 
             Behavior on scale {
-                NumberAnimation {
-                    duration: Appearance.animation.standard.duration
-                    easing.type: Appearance.animation.standard.type
-                    easing.bezierCurve: Appearance.animation.standard.bezierCurve
+                M3.SpatialAnim {
+                    speed: M3Motion.normal
                 }
             }
         }
@@ -847,8 +717,7 @@ FloatingWindow {
             anchors.bottom: parent.bottom
             anchors.rightMargin: 18
             anchors.bottomMargin: 18
-            width: Math.max(collapsedMainSize, playMiniFab.implicitWidth, reverseMiniFab.implicitWidth,
-                            flipMiniFab.implicitWidth, manualMiniFab.implicitWidth)
+            width: Math.max(collapsedMainSize, playMiniFab.implicitWidth, reverseMiniFab.implicitWidth, flipMiniFab.implicitWidth, manualMiniFab.implicitWidth)
             height: expandedMainSize + mainGap + actionCount * actionSize + (actionCount - 1) * actionGap
 
             Item {
@@ -865,8 +734,7 @@ FloatingWindow {
                     order: 4
                     itemCount: fabMenu.actionCount
                     actionSize: fabMenu.actionSize
-                    expandedY: fabMenu.height - fabMenu.expandedMainSize - fabMenu.mainGap - order
-                               * fabMenu.actionSize - (order - 1) * fabMenu.actionGap
+                    expandedY: fabMenu.height - fabMenu.expandedMainSize - fabMenu.mainGap - order * fabMenu.actionSize - (order - 1) * fabMenu.actionGap
                     onClicked: root.togglePlayback()
                 }
 
@@ -879,8 +747,7 @@ FloatingWindow {
                     order: 3
                     itemCount: fabMenu.actionCount
                     actionSize: fabMenu.actionSize
-                    expandedY: fabMenu.height - fabMenu.expandedMainSize - fabMenu.mainGap - order
-                               * fabMenu.actionSize - (order - 1) * fabMenu.actionGap
+                    expandedY: fabMenu.height - fabMenu.expandedMainSize - fabMenu.mainGap - order * fabMenu.actionSize - (order - 1) * fabMenu.actionGap
                     onClicked: root.reversePlayback()
                 }
 
@@ -893,8 +760,7 @@ FloatingWindow {
                     order: 2
                     itemCount: fabMenu.actionCount
                     actionSize: fabMenu.actionSize
-                    expandedY: fabMenu.height - fabMenu.expandedMainSize - fabMenu.mainGap - order
-                               * fabMenu.actionSize - (order - 1) * fabMenu.actionGap
+                    expandedY: fabMenu.height - fabMenu.expandedMainSize - fabMenu.mainGap - order * fabMenu.actionSize - (order - 1) * fabMenu.actionGap
                     onClicked: root.flipCurve()
                 }
 
@@ -907,8 +773,7 @@ FloatingWindow {
                     order: 1
                     itemCount: fabMenu.actionCount
                     actionSize: fabMenu.actionSize
-                    expandedY: fabMenu.height - fabMenu.expandedMainSize - fabMenu.mainGap - order
-                               * fabMenu.actionSize - (order - 1) * fabMenu.actionGap
+                    expandedY: fabMenu.height - fabMenu.expandedMainSize - fabMenu.mainGap - order * fabMenu.actionSize - (order - 1) * fabMenu.actionGap
                     onClicked: root.toggleManualInput()
                 }
 
@@ -924,13 +789,17 @@ FloatingWindow {
         }
     }
 
-    component EditorIconButton: IconButton {
-        controlSize: 36
-        iconSize: 20
-        iconColor: Appearance.colors.colOnSurface
-        normalContainerColor: Appearance.colors.colLayer2
-        hoverStateLayerColor: Appearance.colors.colLayer4
-        pressedStateLayerColor: Appearance.colors.colLayer4Active
+    component EditorIconButton: M3.IconButton {
+        id: editorBtn
+        property string tooltipText: ""
+        size: "s"
+        variant: "tonal"
+        accessibleName: editorBtn.tooltipText
+
+        PopupToolTip {
+            extraVisibleCondition: editorBtn.hovered && editorBtn.tooltipText.length > 0
+            text: editorBtn.tooltipText
+        }
     }
 
     component MainFab: Item {
@@ -941,10 +810,9 @@ FloatingWindow {
         property real expandedSize: 50
         property real collapsedRadius: 18
         property real morphProgress: expanded ? 1 : 0
-        readonly property QtObject spatialMotion: Appearance.animation.elementMoveFast
+        readonly property QtObject spatialMotion: M3Motion.spatialSpec(M3Motion.fast)
         readonly property real currentSize: collapsedSize + (expandedSize - collapsedSize) * morphProgress
-        readonly property real currentRadius: collapsedRadius + (expandedSize / 2 - collapsedRadius)
-                                              * morphProgress
+        readonly property real currentRadius: collapsedRadius + (expandedSize / 2 - collapsedRadius) * morphProgress
 
         signal clicked
 
@@ -954,30 +822,43 @@ FloatingWindow {
         height: currentSize
 
         Behavior on morphProgress {
-            NumberAnimation {
-                duration: fab.spatialMotion.duration
-                easing.type: fab.spatialMotion.type
-                easing.bezierCurve: fab.spatialMotion.bezierCurve
+            M3.SpatialAnim {
+                speed: M3Motion.fast
             }
         }
 
-        RippleButton {
-            id: mainFabButton
-
+        M3.Surface {
             anchors.fill: parent
-            buttonRadius: Math.min(width / 2, fab.currentRadius)
-            containerColor: Appearance.colors.colPrimary
-            rippleColor: Appearance.colors.colOnPrimary
-            stateLayerColor: Appearance.colors.colPrimaryHover
-            pressedStateLayerColor: Appearance.colors.colPrimaryActive
-            onClicked: fab.clicked()
+            radius: Math.min(width / 2, fab.currentRadius)
+            animateRadius: false
+            surfaceColor: M3Tokens.color.m3primary
+            elevation: 3
 
-            contentItem: MaterialSymbol {
+            M3.StateLayer {
+                id: fabState
+                anchors.fill: parent
+                color: M3Tokens.color.m3onPrimary
+                hovered: fabMouse.containsMouse
+                pressed: fabMouse.pressed
+            }
+
+            MaterialSymbol {
                 anchors.centerIn: parent
                 text: "add"
                 iconSize: 28 - 5 * fab.morphProgress
-                color: Appearance.colors.colOnPrimary
+                color: M3Tokens.color.m3onPrimary
                 rotation: 45 * fab.morphProgress
+            }
+
+            MouseArea {
+                id: fabMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onPressed: mouse => fabState.startRipple(mouse.x, mouse.y)
+                onReleased: fabState.finishRipple()
+                onCanceled: fabState.clearRipple()
+                onClicked: fab.clicked()
             }
         }
     }
@@ -996,7 +877,7 @@ FloatingWindow {
         property real revealProgress: expanded ? 1 : 0
         readonly property real horizontalPadding: 16
         readonly property int motionDelay: expanded ? (order - 1) * 18 : (itemCount - order) * 12
-        readonly property QtObject spatialMotion: Appearance.animation.elementMoveFast
+        readonly property QtObject spatialMotion: M3Motion.spatialSpec(M3Motion.fast)
         readonly property real visibleProgress: Math.max(0, Math.min(1, revealProgress))
 
         signal clicked
@@ -1016,37 +897,57 @@ FloatingWindow {
                 PauseAnimation {
                     duration: miniFab.motionDelay
                 }
-                NumberAnimation {
-                    duration: miniFab.spatialMotion.duration
-                    easing.type: miniFab.spatialMotion.type
-                    easing.bezierCurve: miniFab.spatialMotion.bezierCurve
+                M3.SpatialAnim {
+                    speed: M3Motion.fast
                 }
             }
         }
 
-        RippleButton {
-            id: miniButton
-
+        M3.Surface {
             anchors.fill: parent
-            buttonRadius: height / 2
-            containerColor: Appearance.colors.colPrimaryContainer
-            rippleColor: Appearance.colors.colOnPrimaryContainer
-            stateLayerColor: Appearance.colors.colPrimaryContainerHover
-            pressedStateLayerColor: Appearance.colors.colPrimaryContainerActive
-            enabled: miniFab.enabled
-            onClicked: miniFab.clicked()
+            radius: height / 2
+            animateRadius: false
+            surfaceColor: M3Tokens.color.m3primaryContainer
+            elevation: 2
 
-            contentItem: ButtonLabel {
+            M3.StateLayer {
+                id: miniState
+                anchors.fill: parent
+                color: M3Tokens.color.m3onPrimaryContainer
+                hovered: miniMouse.containsMouse
+                pressed: miniMouse.pressed
+            }
+
+            RowLayout {
                 id: contentRow
+                anchors.centerIn: parent
+                spacing: M3Tokens.spacing.small
 
-                iconName: miniFab.iconName
-                primaryText: miniFab.labelText
-                spacing: 8
-                iconSize: 20
-                iconFill: miniButton.pointerHovered ? 1 : 0
-                iconColor: Appearance.colors.colOnPrimaryContainer
-                primaryColor: Appearance.colors.colOnPrimaryContainer
-                primaryPixelSize: 13
+                MaterialSymbol {
+                    text: miniFab.iconName
+                    iconSize: M3Tokens.size.iconS
+                    fill: miniMouse.containsMouse ? 1 : 0
+                    color: M3Tokens.color.m3onPrimaryContainer
+                }
+
+                M3.Label {
+                    role: "labelLarge"
+                    text: miniFab.labelText
+                    color: M3Tokens.color.m3onPrimaryContainer
+                    maximumLineCount: 1
+                }
+            }
+
+            MouseArea {
+                id: miniMouse
+                anchors.fill: parent
+                enabled: miniFab.enabled
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onPressed: mouse => miniState.startRipple(mouse.x, mouse.y)
+                onReleased: miniState.finishRipple()
+                onCanceled: miniState.clearRipple()
+                onClicked: miniFab.clicked()
             }
         }
     }
@@ -1055,11 +956,10 @@ FloatingWindow {
         id: inputBox
 
         implicitHeight: 92
-        radius: Appearance.rounding.normal
-        color: Appearance.applyAlpha(Appearance.m3colors.m3surfaceContainerHigh, 0.92)
+        radius: M3Tokens.shape.medium
+        color: Appearance.applyAlpha(M3Tokens.color.m3surfaceContainerHigh, 0.92)
         border.width: 1
-        border.color: root.manualInputInvalid ? Appearance.colors.colError : Appearance.applyAlpha(
-                                                    Appearance.colors.colOnSurfaceVariant, 0.22)
+        border.color: root.manualInputInvalid ? M3Tokens.color.m3error : Appearance.applyAlpha(M3Tokens.color.m3onSurfaceVariant, 0.22)
 
         function focusInput() {
             manualInput.forceActiveFocus();
@@ -1069,7 +969,7 @@ FloatingWindow {
         RowLayout {
             anchors.fill: parent
             anchors.margins: 12
-            spacing: 8
+            spacing: M3Tokens.spacing.small
 
             Item {
                 Layout.fillWidth: true
@@ -1082,14 +982,10 @@ FloatingWindow {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     height: 56
-                    radius: Appearance.rounding.small
+                    radius: M3Tokens.shape.small
                     color: "transparent"
                     border.width: 1
-                    border.color: root.manualInputInvalid ? Appearance.colors.colError :
-                                                            manualInput.activeFocus
-                                                            ? Appearance.colors.colPrimary :
-                                                              Appearance.applyAlpha(
-                                                                  Appearance.colors.colOnSurfaceVariant, 0.32)
+                    border.color: root.manualInputInvalid ? M3Tokens.color.m3error : manualInput.activeFocus ? M3Tokens.color.m3primary : Appearance.applyAlpha(M3Tokens.color.m3onSurfaceVariant, 0.32)
                 }
 
                 Rectangle {
@@ -1097,20 +993,18 @@ FloatingWindow {
                     y: outlinedInputLabel.y + outlinedInputLabel.height / 2 - 8
                     width: outlinedInputLabel.implicitWidth + 8
                     height: 16
-                    color: Appearance.m3colors.m3surfaceContainerHigh
+                    color: M3Tokens.color.m3surfaceContainerHigh
                 }
 
-                Text {
+                StyledText {
                     id: outlinedInputLabel
 
                     x: 14
                     y: 0
                     text: "x1, y1, x2, y2"
-                    color: root.manualInputInvalid ? Appearance.colors.colError : manualInput.activeFocus
-                                                     ? Appearance.colors.colPrimary :
-                                                       Appearance.colors.colSubtext
-                    font.family: Fonts.ui
-                    font.pixelSize: 12
+                    color: root.manualInputInvalid ? M3Tokens.color.m3error : manualInput.activeFocus ? M3Tokens.color.m3primary : M3Tokens.color.m3onSurfaceVariant
+                    font.family: M3Tokens.font.ui
+                    font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.baseline.bodySmall.size)
                 }
 
                 TextField {
@@ -1118,12 +1012,14 @@ FloatingWindow {
 
                     anchors.fill: outlinedInputFrame
                     text: root.manualInputText
-                    color: Appearance.colors.colOnSurface
-                    selectedTextColor: Appearance.colors.colOnPrimary
-                    selectionColor: Appearance.colors.colPrimary
+                    renderType: M3Tokens.font.renderType
+                    font.hintingPreference: M3Tokens.font.hintingPreference
+                    color: M3Tokens.color.m3onSurface
+                    selectedTextColor: M3Tokens.color.m3onPrimary
+                    selectionColor: M3Tokens.color.m3primary
                     selectByMouse: true
-                    font.family: Fonts.mono
-                    font.pixelSize: 13
+                    font.family: M3Tokens.font.mono
+                    font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.monoSmall)
                     leftPadding: 16
                     rightPadding: 12
                     topPadding: 14
@@ -1144,7 +1040,7 @@ FloatingWindow {
             }
 
             EditorIconButton {
-                iconName: "check"
+                icon: "check"
                 tooltipText: I18n.tr("Apply to draft")
                 onClicked: root.applyManualInput()
             }

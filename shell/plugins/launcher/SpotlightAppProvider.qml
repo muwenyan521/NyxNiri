@@ -13,11 +13,14 @@ Item {
     onOrderChanged: rebuild()
 
     function rebuild() {
-        if (!active || DockService.externalDragActive)
+        if (!active || LauncherState.externalDragActive)
             return;
-        const ordered = LocalSearch.appResults(ApplicationService.launcherApplications, query, root.order,
-                                               SpotlightAppUsage.records, Date.now());
-        root.results = root.limit > 0 ? ordered.slice(0, root.limit) : ordered;
+        root.results = LocalSearch.appResults(ApplicationService.launcherApplications, query, {
+            order: root.order,
+            history: SpotlightAppUsage.records,
+            now: Date.now(),
+            limit: root.limit
+        });
     }
 
     function execute(index) {
@@ -35,9 +38,9 @@ Item {
     Component.onCompleted: rebuild()
 
     Connections {
-        target: DockService
+        target: LauncherState
         function onExternalDragActiveChanged() {
-            if (!DockService.externalDragActive)
+            if (!LauncherState.externalDragActive)
                 root.rebuild();
         }
     }
@@ -60,6 +63,7 @@ Item {
         target: ApplicationService
 
         function onLauncherApplicationsChanged() {
+            LocalSearch.clearAppSearchCache();
             root.rebuild();
         }
     }

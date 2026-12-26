@@ -81,16 +81,14 @@ FloatingWindow {
         id: windowBackground
 
         anchors.fill: parent
-        radius: Appearance.rounding.extraLarge
-        color: BlurService.backgroundColor(Appearance.m3colors.m3surfaceContainerHigh)
-        border.width: Metrics.dividerWidth
-        border.color: Appearance.colors.colOutlineVariant
+        color: BlurService.backgroundColor(M3Tokens.color.m3surfaceContainerHigh)
+        border.width: M3Tokens.size.divider
+        border.color: M3Tokens.color.m3outlineVariant
     }
 
     CompositorBlurRegion {
         targetWindow: root
         backgroundItem: windowBackground
-        radius: windowBackground.radius
     }
 
     FocusScope {
@@ -112,8 +110,8 @@ FloatingWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Metrics.spacingXL
-                spacing: Metrics.spacingM
+                anchors.margins: M3Tokens.padding.extraLarge
+                spacing: M3Tokens.spacing.medium
 
                 WizardHeader {
                     Layout.fillWidth: true
@@ -138,14 +136,13 @@ FloatingWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Metrics.spacingXL
-                spacing: Metrics.spacingM
+                anchors.margins: M3Tokens.padding.extraLarge
+                spacing: M3Tokens.spacing.medium
 
                 WizardHeader {
                     Layout.fillWidth: true
                     title: I18n.tr("Connection profile")
-                    subtitle: root.selectedProfile ? String(root.selectedProfile.ssid
-                                                            || root.selectedProfile.name || "") : ""
+                    subtitle: root.selectedProfile ? String(root.selectedProfile.ssid || root.selectedProfile.name || "") : ""
                     showBack: root.profileParentPage === "saved"
                     onBackRequested: root.leaveProfile()
                     onCloseRequested: root.dismiss()
@@ -169,8 +166,8 @@ FloatingWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Metrics.spacingXL
-                spacing: Metrics.spacingM
+                anchors.margins: M3Tokens.padding.extraLarge
+                spacing: M3Tokens.spacing.medium
 
                 WizardHeader {
                     Layout.fillWidth: true

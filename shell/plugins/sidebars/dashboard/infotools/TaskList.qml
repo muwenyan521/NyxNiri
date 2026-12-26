@@ -7,6 +7,8 @@ import qs.commons
 import qs.ui
 import qs.services
 import qs.commons.i18n
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 Item {
     id: root
@@ -57,7 +59,7 @@ Item {
                     anchors.right: parent.right
                     spacing: 4
 
-                    Text {
+                    StyledText {
                         Layout.fillWidth: true
                         Layout.leftMargin: 10
                         Layout.rightMargin: 10
@@ -65,7 +67,7 @@ Item {
                         text: taskItem.modelData.content
                         color: Appearance.colors.colOnLayer2
                         font.family: Fonts.ui
-                        font.pixelSize: 14
+                        font.pixelSize: NexusStyle.font.bodyMedium
                         wrapMode: Text.Wrap
                     }
 
@@ -82,8 +84,7 @@ Item {
 
                         ActionButton {
                             iconName: taskItem.modelData.done ? "remove_done" : "check"
-                            accessibleName: taskItem.modelData.done ? I18n.tr("Mark unfinished") : I18n.tr(
-                                                                          "Mark complete")
+                            accessibleName: taskItem.modelData.done ? I18n.tr("Mark unfinished") : I18n.tr("Mark complete")
                             onClicked: {
                                 if (taskItem.modelData.done)
                                     TodoService.markUnfinished(taskItem.modelData.originalIndex);
@@ -109,10 +110,8 @@ Item {
         opacity: root.taskList.length === 0 ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Appearance.animation.expressiveDefaultSpatial.duration
-                easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
+            M3.EffectsAnim {
+                speed: M3Motion.normal
             }
         }
 
@@ -127,12 +126,12 @@ Item {
                 color: Appearance.colors.colOutline
             }
 
-            Text {
+            StyledText {
                 Layout.alignment: Qt.AlignHCenter
                 text: root.emptyPlaceholderText
                 color: Appearance.colors.colOutline
                 font.family: Fonts.ui
-                font.pixelSize: 14
+                font.pixelSize: NexusStyle.font.bodyMedium
                 horizontalAlignment: Text.AlignHCenter
             }
         }

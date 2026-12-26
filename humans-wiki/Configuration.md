@@ -14,10 +14,10 @@ Nyxuri
     ├── noctalia/               # desktop shell, theme sync, Orbit & wallpaper picker
     ├── starship/               # prompt styling
     ├── theme/                  # shared matugen theme template pool
+    ├── umbriel/                # Umbriel compositor config & native overrides
     ├── wallpapers/             # companion wallpapers & video pack hooks
     ├── xdg-desktop-portal/     # portal routing (theme sync, screencast)
-    ├── zed/                    # editor configuration
-    └── …                       # nautilus qq steam and 15 more packages-only plugins
+    └── zed/                    # editor configuration
 ```
 
 Configs deploy atomically, and your personal tweaks survive updates and form
@@ -29,7 +29,7 @@ by name (like `~/.config/niri/monitor.kdl`) are preserved automatically.
 
 ## Hooks Architecture
 
-Nyxuri separates finishing automation into two isolated layers:
+There are two kinds of hooks, stored and run separately:
 
 ### 1. User Post-Deploy Hooks (`~/.config/nyxuri/hooks/`)
 Put personal finishing scripts in `~/.config/nyxuri/hooks/`. Any script ending in `.sh` runs in alphanumeric filename order after normal config deployments (`nyxuri install` or updates) with a 30-second timeout. A failed or timed-out script prints a diagnostic warning without interrupting the rest. `nyxuri test` skips user hooks, and uninstallation preserves them.

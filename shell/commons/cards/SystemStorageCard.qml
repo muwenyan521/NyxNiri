@@ -16,6 +16,7 @@ Item {
     property bool chartActive: visible
     property int updateInterval: 1000
     property string preferredDiskDevice: ""
+    property var inputRegionService: null
     readonly property var disk: {
         for (let index = 0; index < root.disks.length; index += 1) {
             if (String(root.disks[index].device || "") === root.preferredDiskDevice)
@@ -29,9 +30,9 @@ Item {
             const device = String(root.disks[index].device || "");
             if (device !== "")
                 options.push({
-                                 "value": device,
-                                 "label": device
-                             });
+                    "value": device,
+                    "label": device
+                });
         }
         return options;
     }
@@ -42,10 +43,8 @@ Item {
     readonly property color leftForeground: Appearance.colors.colOnTertiary
     readonly property color rightColor: root.panelColor
     readonly property color rightForeground: Appearance.colors.colOnPrimaryContainer
-    readonly property color readDataColor: Appearance.mix(Appearance.colors.colPrimary, root.leftForeground,
-                                                          0.62)
-    readonly property color writeDataColor: Appearance.mix(Appearance.colors.colSecondary, root.leftForeground,
-                                                           0.58)
+    readonly property color readDataColor: Appearance.mix(Appearance.colors.colPrimary, root.leftForeground, 0.62)
+    readonly property color writeDataColor: Appearance.mix(Appearance.colors.colSecondary, root.leftForeground, 0.58)
     readonly property real rightPanelX: Math.round(width * 0.53)
     readonly property int chartHistoryLength: 18
     readonly property real chartMaximum: {
@@ -62,22 +61,17 @@ Item {
         }
         return Math.max(1, maximum * 1.2);
     }
-    readonly property var expressiveBoldAxes: Fonts.bundledFamilyAvailable && Fonts.expressive
-                                              === Fonts.bundledFamilyName ? ({
-                                                                                 "GRAD": 100,
-                                                                                 "ROND": 35,
-                                                                                 "wdth": 85
-                                                                             }) : ({})
+    readonly property var expressiveBoldAxes: Fonts.bundledFamilyAvailable && Fonts.expressive === Fonts.bundledFamilyName ? ({
+            "GRAD": 100,
+            "ROND": 35,
+            "wdth": 85
+        }) : ({})
 
     signal diskSelected(string device)
 
     clip: true
     layer.enabled: true
-    Accessible.name: root.disks.length > 0 ? I18n.tr("Disk %1, read %2, write %3").arg(
-                                                 root.selectedDevice).arg(Format.bytesPerSecond(
-                                                                              root.disk.readBytesPerSecond)).arg(
-                                                 Format.bytesPerSecond(root.disk.writeBytesPerSecond)) :
-                                             I18n.tr("No disk detected")
+    Accessible.name: root.disks.length > 0 ? I18n.tr("Disk %1, read %2, write %3").arg(root.selectedDevice).arg(Format.bytesPerSecond(root.disk.readBytesPerSecond)).arg(Format.bytesPerSecond(root.disk.writeBytesPerSecond)) : I18n.tr("No disk detected")
 
     Rectangle {
         anchors.fill: parent
@@ -88,9 +82,10 @@ Item {
     Text {
         text: I18n.tr("Disk I/O")
         color: root.leftForeground
-        renderType: Text.NativeRendering
+        renderType: Fonts.renderType
+        font.hintingPreference: Fonts.hintingPreference
         font.family: Fonts.expressive
-        font.pixelSize: 32
+        font.pixelSize: NexusStyle.font.headlineLarge
         font.weight: Font.Black
         font.variableAxes: root.expressiveBoldAxes
 
@@ -137,9 +132,7 @@ Item {
         fillArea: true
         fillOpacity: 0.26
         accessibilityName: I18n.tr("Recent disk throughput trend")
-        accessibilityDescription: I18n.tr("Read %1, write %2").arg(Format.bytesPerSecond(
-                                                                       root.disk.readBytesPerSecond)).arg(
-                                      Format.bytesPerSecond(root.disk.writeBytesPerSecond))
+        accessibilityDescription: I18n.tr("Read %1, write %2").arg(Format.bytesPerSecond(root.disk.readBytesPerSecond)).arg(Format.bytesPerSecond(root.disk.writeBytesPerSecond))
         lineColor: root.readDataColor
         secondaryLineColor: root.writeDataColor
         baselineColor: "transparent"
@@ -185,7 +178,7 @@ Item {
                 width: parent.width
                 height: 36
                 buttonHeight: 36
-                inputRegionService: PopupInputRegionService
+                inputRegionService: root.inputRegionService
                 minimumWidth: parent.width
                 maximumWidth: parent.width
                 menuMinimumWidth: Math.max(190, width)
@@ -196,8 +189,6 @@ Item {
                 enabled: root.diskOptions.length > 0
                 visible: enabled
                 buttonColor: root.leftColor
-                buttonHoverColor: Appearance.mix(root.leftColor, root.leftForeground, 0.88)
-                buttonPressedColor: Appearance.mix(root.leftColor, root.leftForeground, 0.76)
                 buttonTextColor: root.leftForeground
                 Accessible.name: I18n.tr("Select disk")
                 onValueSelected: value => {
@@ -210,10 +201,12 @@ Item {
                 height: 36
                 visible: root.diskOptions.length === 0
                 text: I18n.tr("No disk detected")
+                renderType: Fonts.renderType
+                font.hintingPreference: Fonts.hintingPreference
                 color: root.rightForeground
                 verticalAlignment: Text.AlignVCenter
                 font.family: Fonts.expressive
-                font.pixelSize: Typography.titleSmall.pixelSize
+                font.pixelSize: NexusStyle.font.titleSmall
                 font.weight: Font.Bold
                 elide: Text.ElideRight
             }
@@ -275,9 +268,10 @@ Item {
         Text {
             text: metric.value
             color: root.rightForeground
-            renderType: Text.NativeRendering
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             font.family: Fonts.expressive
-            font.pixelSize: 27
+            font.pixelSize: NexusStyle.font.headlineMedium
             font.weight: Font.Black
             font.variableAxes: root.expressiveBoldAxes
             elide: Text.ElideRight

@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.commons
-import qs.app
 import "../commons/DisplaySchedule.js" as Schedule
 import qs.commons.i18n
 
@@ -19,6 +18,8 @@ Singleton {
     property var locationRequest: null
     property var ipLocation: null
     property bool locationAttempted: false
+    property var _consumers: ({})
+    property int _appliedScheduledTemperature: -1
     property var schedule: Schedule.evaluate(preferences, Date.now())
     readonly property bool available: true
     readonly property var outputs: []
@@ -48,18 +49,22 @@ Singleton {
             return;
         const oldNightEnabled = preferences.nightEnabled;
         preferences = Schedule.normalize(Object.assign({}, preferences, {
-                                                           [key]: value
-                                                       }));
-        config.setText(JSON.stringify(preferences, null, 2));
+            [key]: value
+        }));
+        ConfigService.updateSection("display", preferences);
 
         if (key === "nightEnabled" && oldNightEnabled !== value) {
-            eyecareToggleProc.command = [Paths.xdgConfigHome + "/niri/scripts/toggle-eyecare.sh", value
-                                         ? "on" : "off"];
-            eyecareToggleProc.running = true;
+            if (CompositorDriver.eyecareManagedByDriver) {
+                CompositorDriver.setEyecareEnabled(value);
+            } else {
+                root._syncFallbackGamma();
+            }
         } else if (key === "nightTemperature") {
-            eyecareTempProc.command = [Paths.xdgConfigHome + "/niri/scripts/toggle-eyecare.sh", "set-temp",
-                                       String(value)];
-            eyecareTempProc.running = true;
+            if (CompositorDriver.eyecareManagedByDriver) {
+                CompositorDriver.setEyecareTemperature(value);
+            } else if (preferences.nightEnabled) {
+                root._syncFallbackGamma();
+            }
         }
 
         if (key === "useIP") {
@@ -82,10 +87,10 @@ Singleton {
         if (!WeatherService.hasValidData)
             return;
         preferences = Schedule.normalize(Object.assign({}, preferences, {
-                                                           latitude: WeatherService.latitude,
-                                                           longitude: WeatherService.longitude
-                                                       }));
-        config.setText(JSON.stringify(preferences, null, 2));
+            latitude: WeatherService.latitude,
+            longitude: WeatherService.longitude
+        }));
+        ConfigService.updateSection("display", preferences);
         evaluate();
     }
 
@@ -105,17 +110,14 @@ Singleton {
             root.locationRequest = null;
             try {
                 const data = JSON.parse(request.responseText);
-                if (request.status !== 200 || !data.success || typeof data.latitude !== "number"
-                        || typeof data.longitude !== "number" || !isFinite(data.latitude) || !isFinite(
-                            data.longitude) || Math.abs(data.latitude) > 90 || Math.abs(data.longitude) > 180)
+                if (request.status !== 200 || !data.success || typeof data.latitude !== "number" || typeof data.longitude !== "number" || !isFinite(data.latitude) || !isFinite(data.longitude) || Math.abs(data.latitude) > 90 || Math.abs(data.longitude) > 180)
                     throw new Error("Invalid location response");
                 root.ipLocation = {
                     latitude: data.latitude,
                     longitude: data.longitude
                 };
             } catch (e) {
-                root.locationError = I18n.tr(
-                            "Location lookup failed. Using the manual location or fixed night temperature.");
+                root.locationError = I18n.tr("Location lookup failed. Using the manual location or fixed night temperature.");
             }
             root.evaluate();
         };
@@ -127,48 +129,83 @@ Singleton {
     function evaluate() {
         if (ready && preferences.useIP && !locationAttempted)
             locate();
-        const effective = preferences.useIP && ipLocation ? Object.assign({}, preferences, ipLocation) :
-                                                            preferences;
+        const effective = preferences.useIP && ipLocation ? Object.assign({}, preferences, ipLocation) : preferences;
         schedule = Schedule.evaluate(effective, Date.now());
         deadline.interval = Math.max(100, Math.min(2147483647, schedule.wake - Date.now()));
         deadline.restart();
+        applyScheduledTemperature();
+    }
+
+    function applyScheduledTemperature() {
+        if (!ready || !preferences.nightEnabled || preferences.mode === "fixed") {
+            root._appliedScheduledTemperature = -1;
+            return;
+        }
+        const target = Math.round(schedule.temperature / 50) * 50;
+        if (target === root._appliedScheduledTemperature)
+            return;
+        root._appliedScheduledTemperature = target;
+        if (CompositorDriver.eyecareManagedByDriver) {
+            CompositorDriver.setEyecareTemperature(target);
+        } else {
+            root._syncFallbackGamma(target);
+        }
+    }
+
+    function _syncFallbackGamma(tempOverride) {
+        if (CompositorDriver.eyecareManagedByDriver)
+            return;
+        if (wlsunsetProc.running)
+            wlsunsetProc.running = false;
+        if (!preferences.nightEnabled)
+            return;
+        const temp = Math.round(tempOverride !== undefined ? tempOverride : (preferences.mode === "fixed" ? preferences.nightTemperature : schedule.temperature));
+        wlsunsetProc.command = ["wlsunset", "-T", "6500", "-t", String(Math.max(1000, Math.min(10000, temp))), "-d", "0.3", "-S", "00:00", "-s", "00:00"];
+        wlsunsetProc.running = true;
+    }
+
+    function setConsumer(owner, active) {
+        const key = String(owner || "").trim();
+        if (key === "")
+            return;
+        const next = Object.assign({}, root._consumers);
+        if (active)
+            next[key] = true;
+        else
+            delete next[key];
+        root._consumers = next;
     }
 
     function checkSystemEyecareSync() {
-        if (!effectsCheckProc.running)
-            effectsCheckProc.running = true;
-    }
-
-    Process {
-        id: eyecareToggleProc
-        onExited: root.checkSystemEyecareSync()
-    }
-
-    Process {
-        id: eyecareTempProc
-    }
-
-    Process {
-        id: effectsCheckProc
-        command: ["readlink", Paths.xdgConfigHome + "/niri/effects.kdl"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const target = (this.text || "").trim();
-                const isOn = target.indexOf("effects_eyecare.kdl") >= 0;
-                if (root.ready && root.preferences.nightEnabled !== isOn) {
-                    root.preferences = Schedule.normalize(Object.assign({}, root.preferences, {
-                                                                            nightEnabled: isOn
-                                                                        }));
-                    root.evaluate();
-                }
+        if (CompositorDriver.eyecareManagedByDriver) {
+            const isOn = CompositorDriver.eyecareActive;
+            if (root.ready && root.preferences.nightEnabled !== isOn) {
+                root.preferences = Schedule.normalize(Object.assign({}, root.preferences, {
+                    nightEnabled: isOn
+                }));
+                root.evaluate();
             }
+        }
+    }
+
+    Process {
+        id: wlsunsetProc
+    }
+
+    Connections {
+        target: CompositorDriver
+        function onEyecareActiveChanged() {
+            root.checkSystemEyecareSync();
+        }
+        function onEyecareManagedByDriverChanged() {
+            root.checkSystemEyecareSync();
         }
     }
 
     Timer {
         id: eyecarePollTimer
         interval: 2000
-        running: true
+        running: root.ready && Object.keys(root._consumers).length > 0
         repeat: true
         onTriggered: root.checkSystemEyecareSync()
     }
@@ -182,8 +219,7 @@ Singleton {
             if (request)
                 request.abort();
             root.locating = false;
-            root.locationError = I18n.tr(
-                        "Location lookup timed out. Using the manual location or fixed night temperature.");
+            root.locationError = I18n.tr("Location lookup timed out. Using the manual location or fixed night temperature.");
         }
     }
 
@@ -197,57 +233,39 @@ Singleton {
         onDateChanged: root.evaluate()
     }
 
-    Process {
-        id: ensureConfigDir
-        command: ["mkdir", "-p", Paths.configHome]
-        running: true
-        onExited: code => {
-            if (code !== 0) {
-                root.error = I18n.tr("Unable to open display preferences");
-                return;
-            }
-            config.reload();
+    function loadFromConfigStore() {
+        const dcData = ConfigService.getSection("display", null);
+        if (dcData) {
+            root.preferences = Schedule.normalize(dcData);
+        } else {
+            root.preferences = Schedule.normalize({});
+        }
+        root.ready = true;
+        root.error = "";
+        root.evaluate();
+        root.checkSystemEyecareSync();
+    }
+
+    Connections {
+        target: ConfigService
+        function onConfigLoaded() {
+            root.loadFromConfigStore();
+        }
+        function onSectionChanged(path, data) {
+            if (path === "display")
+                root.loadFromConfigStore();
         }
     }
 
-    FileView {
-        id: config
-        path: Paths.configHome + "/display-color.json"
-        atomicWrites: true
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: {
-            try {
-                root.preferences = Schedule.normalize(JSON.parse(text()));
-                root.ready = true;
-                root.error = "";
-                root.evaluate();
-                root.checkSystemEyecareSync();
-            } catch (e) {
-                root.error = I18n.tr("Invalid display preferences: %1").arg(String(e));
-            }
-        }
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) {
-                root.ready = true;
-                root.evaluate();
-                root.checkSystemEyecareSync();
-            } else
-                root.error = I18n.tr("Unable to read display preferences");
-        }
-        onSaveFailed: root.error = I18n.tr("Unable to save display preferences")
+    Component.onCompleted: {
+        if (ConfigService.storeReady)
+            root.loadFromConfigStore();
     }
 
     Component.onDestruction: {
         deadline.stop();
         eyecarePollTimer.stop();
-        if (ensureConfigDir)
-            ensureConfigDir.running = false;
-        if (effectsCheckProc)
-            effectsCheckProc.running = false;
-        if (eyecareToggleProc)
-            eyecareToggleProc.running = false;
-        if (eyecareTempProc)
-            eyecareTempProc.running = false;
+        if (wlsunsetProc)
+            wlsunsetProc.running = false;
     }
 }

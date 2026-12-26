@@ -2,7 +2,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.app
 import qs.commons.i18n
 
 Singleton {
@@ -42,6 +41,7 @@ Singleton {
     readonly property string distroId: system.distroId || "linux"
     readonly property string distroName: system.osName || "Linux"
     readonly property string uptimeText: formatUptime(uptimeSeconds)
+    readonly property string uptimeCompactText: formatUptimeCompact(uptimeSeconds)
 
     function setUptimeConsumer(owner, active) {
         const key = String(owner || "").trim();
@@ -83,8 +83,7 @@ Singleton {
     function _consumeIdentity() {
         try {
             const payload = JSON.parse(identityOutput.text.trim());
-            if (payload.schemaVersion !== root.supportedSchemaVersion || !payload.system
-                    || typeof payload.system !== "object")
+            if (payload.schemaVersion !== root.supportedSchemaVersion || !payload.system || typeof payload.system !== "object")
                 throw new Error("schemaVersion or system field is invalid");
 
             root.system = payload.system;
@@ -101,9 +100,17 @@ Singleton {
             return;
 
         root._initializationStarted = true;
+        identityProcess.started = false;
         identityProcess.command = [root.commandName, "sysmon", "system", "--format", "json"];
         identityProcess.running = true;
-        gpuProcess.running = true;
+    }
+
+    // GPU enumeration is only needed by the Dashboard system-information card.
+    // Keep it out of the core identity startup path; the result remains cached
+    // for every later consumer and the public gpuModelName API is unchanged.
+    function ensureGpuModel() {
+        if (!gpuProcess.running && root.gpuModelName === "")
+            gpuProcess.running = true;
     }
 
     // On-demand runtime version probe (About page): spawns once, caches.
@@ -125,6 +132,21 @@ Singleton {
             return fields[2].slice(1, -1).trim();
         }
         return "";
+    }
+
+    function formatUptimeCompact(value) {
+        const total = Math.max(0, Math.floor(Number(value) || 0));
+        const days = Math.floor(total / 86400);
+        const hours = Math.floor((total % 86400) / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        let formatted = "";
+        if (days > 0)
+            formatted += `${days}d`;
+        if (hours > 0)
+            formatted += `${formatted ? ", " : ""}${hours}h`;
+        if (minutes > 0 || !formatted)
+            formatted += `${formatted ? ", " : ""}${minutes}m`;
+        return formatted;
     }
 
     function formatUptime(value) {
@@ -176,6 +198,12 @@ Singleton {
 
     Process {
         id: identityProcess
+
+        property bool started: false
+
+        onStarted: identityProcess.started = true
+        onRunningChanged: if (!running && !started && !root.ready)
+            root.errorMessage = I18n.tr("Unable to read system identity")
 
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0)

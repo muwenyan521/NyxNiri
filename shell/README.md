@@ -4,15 +4,15 @@
 > Nyxuri 自研桌面 Shell，基于 Quickshell、QML 与 Qt 6 构建，采用 100% 纯 QML/JS 架构。
 > 上游母体为 [StatIndet/quickshell](https://github.com/StatIndet/quickshell)（Clavis，commit `91cdecb`）。
 
-> ⚠️ **实验性功能**：完全处于开发阶段，已知问题较多，外观尚未开发，暂不推荐日常使用。默认外壳仍为 Noctalia；当前清单见 [KNOWN-ISSUES.md](KNOWN-ISSUES.md)。
+> ⚠️ **实验性功能**：完全处于开发阶段，已知问题较多，外观尚未开发，暂不推荐日常使用。默认外壳仍为 Noctalia；当前清单见 [known-issues](../llms-wiki/shell/known-issues.md)。
 
 ---
 
 ## 核心导航与真值体系
 
 - **开发契约与红线**：[AGENTS.md](AGENTS.md)
-- **阶段台账与当前阶段**：[ROADMAP.md](ROADMAP.md)
-- **已知问题与暂缓缺口**：[KNOWN-ISSUES.md](KNOWN-ISSUES.md)
+- **路线图与当前阶段**：[../ROADMAP.md](../ROADMAP.md)
+- **已知问题与暂缓缺口**：[known-issues](../llms-wiki/shell/known-issues.md)
 - **知识库索引**（全项目唯一）：[../llms-wiki/llms.txt](../llms-wiki/llms.txt)
   - 架构矩阵：[../llms-wiki/shell/architecture-matrix.md](../llms-wiki/shell/architecture-matrix.md)
   - 开发调试指南：[../llms-wiki/shell/development.md](../llms-wiki/shell/development.md)
@@ -40,18 +40,15 @@
 
 ## Acknowledgements
 
-Nyxuri Shell takes inspiration from and integrates ideas or components from projects including:
+Nyxuri Shell builds on components and ideas from:
 
-- [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland)
-- [Zen Browser](https://github.com/zen-browser/desktop) — palette algorithms and editor; see the third-party appendix in [LICENSE](LICENSE).
-- [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell)
-- [Caelestia Shell](https://github.com/caelestia-dots/shell)
-- [qml-niri](https://github.com/imiric/qml-niri)
-- [Breezy Weather](https://github.com/breezy-weather/breezy-weather)
-- [Animated Weather Cards](https://codepen.io/ste-vg/pen/GqaZbo) by Steve Gardner — the current-weather animation at the top of the sidebar weather view is a Qt/QML recreation of this web project. The original is licensed under MIT; the full license and copyright notice are reproduced in the [LICENSE](LICENSE) third-party appendix.
-- [m3shapes](https://github.com/soramanew/m3shapes)
+- [Clavis / StatIndet/quickshell](https://github.com/StatIndet/quickshell)
+- [end4-pC](https://github.com/pctrade/end4-pC) & [Caelestia Shell](https://github.com/caelestia-dots/shell)
+- [iNiR](https://github.com/snowarch/inir) & [Omarchy](https://github.com/basecamp/omarchy)
+- [Noctalia](https://github.com/noctalia-dev/noctalia) & [dux-shell](https://github.com/duxlabs-dev/dux-shell)
+- [QmlMaterial](https://github.com/hypengw/QmlMaterial) & [Zen Browser](https://github.com/zen-browser/desktop)
+- [material-color-utilities](https://github.com/material-foundation/material-color-utilities), [rounded-polygon-ts](https://github.com/Knugel/rounded-polygon-ts), [SunCalc](https://github.com/mourner/suncalc), `smol-toml`, and [kdl-py](https://github.com/tabatkins/kdlpy)
 
-Third-party license notices are kept in the appendix of [LICENSE](LICENSE).
 # License
 
-See [LICENSE](LICENSE).
+GPL-3.0-only (see [../LICENSE](../LICENSE)). Deduplicated third-party notices and verbatim texts live in [LICENSE](LICENSE).

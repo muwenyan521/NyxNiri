@@ -1,244 +1,274 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.commons
 import qs.services
 import qs.ui
 import qs.commons.i18n
-import qs.ui
+import "settings"
+import qs.ui.m3 as M3
+import qs.ui.preferences
 
-// Bar page (T3 M4): NexusPageBase scaffold + M1 atom rows. The drag-to-reorder
-// component fields stay the sanctioned custom shape (SortableMultiSelectField
-// + LayoutDragCoordinator overlay); the drag overlay must not be a root
-// child — NexusPageBase takes a single content child, so it rides inside it.
-NexusPageBase {
+// Bar & Island settings plugin root.
+// Clean 3-tab surface: Appearance | Modules | Behavior (plus Island & per-widget subpages).
+Item {
     id: root
 
-    title: SpotlightCatalog.title("bar")
-
-    // Window contract surface — consumed by ControlCenterWindow.
-    readonly property Item searchLeaf: root.flickable
-
+    readonly property bool rendersPageTitle: true
+    property bool showCompactBack: false
+    property int searchRequestSerial: -1
+    readonly property var searchLeaf: currentSection === "overview" ? barPage.flickable : islandLoader.item ? (islandLoader.item.searchLeaf || islandLoader.item) : root
     property var parentModal: null
     property bool presentationActive: false
 
-    readonly property bool horizontalBar: PersonalizationConfig.barPosition === "top"
-                                          || PersonalizationConfig.barPosition === "bottom"
+    signal compactBackRequested
 
-    Item {
-        id: content
+    property string currentSection: "overview"
+    property string barTab: "appearance"
+    property bool _modulesActivated: false
+    property bool _behaviorActivated: false
 
-        width: parent.width
-        implicitHeight: contentColumn.implicitHeight
+    onBarTabChanged: {
+        if (root.barTab === "modules")
+            root._modulesActivated = true;
+        else if (root.barTab === "behavior")
+            root._behaviorActivated = true;
+    }
 
-        ColumnLayout {
-            id: contentColumn
+    property string widgetEditorUid: ""
+    property string pendingIslandSection: ""
 
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            width: root.cappedWidth
-            spacing: NexusStyle.padding.extraSmall / 2
-
-            // Position
-            PreferenceHeader {
-                first: true
-                text: I18n.tr("Position")
+    function openSection(section) {
+        if (section === "island" || section === "island-clock") {
+            root.pendingIslandSection = section === "island-clock" ? "island-clock" : "";
+            root.currentSection = "island";
+            if (islandLoader.item) {
+                if (typeof islandLoader.item.openSection === "function")
+                    islandLoader.item.openSection(section);
+                else if (typeof islandLoader.item.showOverview === "function")
+                    islandLoader.item.showOverview();
+                root.pendingIslandSection = "";
             }
+        } else {
+            root.currentSection = "overview";
+        }
+    }
 
-            PreferenceToggle {
-                id: floatingToggle
+    function openWidgetEditor(uid) {
+        if (!uid)
+            return;
+        root.pendingIslandSection = "";
+        root.widgetEditorUid = uid;
+        root.currentSection = "widget";
+    }
 
-                first: true
-                text: I18n.tr("Floating")
-                checked: PersonalizationConfig.barOverlay
-                onToggled: PersonalizationConfig.setValue("barOverlay", checked)
+    function openSearchPath(path, serial) {
+        const section = path.length ? path[0] : "";
+        const island = section === "island" || section === "island-clock";
+        if (searchRequestSerial !== serial) {
+            searchRequestSerial = serial;
+            const targetId = SettingsSearch.searchTarget ? String(SettingsSearch.searchTarget.id) : "";
+            if (targetId.indexOf("bar.modules.") === 0)
+                root.barTab = "modules";
+            else if (targetId.indexOf("bar.behavior.") === 0)
+                root.barTab = "behavior";
+            else
+                root.barTab = "appearance";
+            root.currentSection = island ? "island" : "overview";
+        }
+        if (island !== (root.currentSection === "island"))
+            return "cancelled";
+        if (!island)
+            return "ready";
+        if (!(islandLoader.status === Loader.Ready) || !islandLoader.item)
+            return "loading";
+        return typeof islandLoader.item.openSearchPath === "function" ? islandLoader.item.openSearchPath(section === "island-clock" ? ["island-clock"] : [], serial) : "ready";
+    }
 
-                SettingsSearchAnchor {
-                    id: searchAnchor0
-                    target: floatingToggle
-                    anchorId: "bar.section.position"
+    function showOverview() {
+        root.pendingIslandSection = "";
+        root.currentSection = "overview";
+    }
+
+    function handleBack() {
+        if (root.currentSection === "island" && islandLoader.item && typeof islandLoader.item.handleBack === "function" && islandLoader.item.handleBack())
+            return true;
+        if (root.currentSection !== "overview") {
+            root.showOverview();
+            return true;
+        }
+        return false;
+    }
+
+    function showTab(tab) {
+        const target = (tab === "modules" || tab === "behavior") ? tab : "appearance";
+        if (root.barTab === target)
+            return;
+        root.barTab = target;
+        barPage.flickable.contentY = barPage.flickable.originY;
+    }
+
+    function closeChildWindows() {
+        if (islandLoader.item && typeof islandLoader.item.closeChildWindows === "function")
+            islandLoader.item.closeChildWindows();
+        root.showOverview();
+    }
+
+    onCurrentSectionChanged: {
+        if (SettingsSearch.searchTarget && !SettingsSearch.applyingSearch && searchRequestSerial === SettingsSearch.searchSerial)
+            SettingsSearch.cancelSearch();
+        SettingsSearch.retrySearch();
+    }
+
+    Connections {
+        target: PersonalizationConfig
+        function onSelectedBarIdChanged() {
+            if (root.currentSection === "widget" && !PersonalizationConfig.barEntryByUid(root.widgetEditorUid))
+                root.showOverview();
+        }
+    }
+
+    BarCapsuleGroupDialog {
+        id: capsuleGroupDialog
+        widgetCatalog: BarWidgetRegistry
+        onMemberEditRequested: uid => root.openWidgetEditor(uid)
+    }
+
+    NexusPageBase {
+        id: barPage
+
+        anchors.fill: parent
+        visible: root.currentSection === "overview"
+        showCompactBack: root.showCompactBack
+        title: SpotlightCatalog.title("bar")
+        onCompactBackRequested: root.compactBackRequested()
+
+        Item {
+            id: content
+
+            width: parent.width
+            implicitHeight: contentColumn.implicitHeight
+
+            ColumnLayout {
+                id: contentColumn
+
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                width: barPage.cappedWidth
+                spacing: 0
+
+                BarManagerCard {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: NexusStyle.padding.small
                 }
-            }
 
-            PreferenceSelect {
-                last: true
-                label: I18n.tr("Screen edge")
-                model: PersonalizationConfig.edgePositions
-                currentValue: PersonalizationConfig.barPosition
-                inputRegionService: PopupInputRegionService
-                onSelected: value => PersonalizationConfig.setBarPosition(String(value))
-            }
+                M3.ButtonGroup {
+                    id: barTabBar
 
-            // Components
-            PreferenceHeader {
-                text: I18n.tr("Components")
-            }
+                    readonly property var tabList: [
+                        { "label": I18n.tr("Appearance"), "value": "appearance" },
+                        { "label": I18n.tr("Modules"), "value": "modules" },
+                        { "label": I18n.tr("Behavior"), "value": "behavior" }
+                    ]
 
-            StyledText {
-                Layout.fillWidth: true
-                Layout.leftMargin: NexusStyle.padding.extraSmall
-                Layout.rightMargin: NexusStyle.padding.extraSmall
-                Layout.bottomMargin: NexusStyle.padding.extraSmall
-                text: I18n.tr("Drag components to reorder them or move them to the other side.")
-                color: Appearance.m3colors.m3onSurfaceVariant
-                font.pixelSize: NexusStyle.font.bodySmall
-                wrapMode: Text.Wrap
-            }
-
-            PreferenceToggle {
-                id: namesToggle
-
-                first: true
-                text: I18n.tr("Show device names")
-                checked: PersonalizationConfig.barShowNames
-                onToggled: PersonalizationConfig.setBarShowNames(checked)
-
-                SettingsSearchAnchor {
-                    id: searchAnchor1
-                    target: namesToggle
-                    anchorId: "bar.section.components"
+                    Layout.alignment: Qt.AlignLeft
+                    Layout.bottomMargin: M3Tokens.padding.small
+                    variant: "connected"
+                    size: "s"
+                    buttonVariant: "tonal"
+                    selectionMode: "single"
+                    selectionRequired: true
+                    model: tabList
+                    selectedIndex: root.barTab === "modules" ? 1 : (root.barTab === "behavior" ? 2 : 0)
+                    onItemClicked: idx => root.showTab(String(barTabBar.tabList[idx].value))
                 }
-            }
 
-            PreferenceToggle {
-                text: I18n.tr("Show numeric values")
-                checked: PersonalizationConfig.barShowValues
-                onToggled: PersonalizationConfig.setBarShowValues(checked)
-            }
+                // Single stable layout child keeping all three tabs non-zero width across flips.
+                Item {
+                    id: tabHost
 
-            ConnectedRect {
-                id: leadingZoneRow
+                    Layout.fillWidth: true
+                    implicitHeight: {
+                        if (root.barTab === "modules")
+                            return modulesLoader.item ? modulesLoader.item.implicitHeight : 0;
+                        if (root.barTab === "behavior")
+                            return behaviorLoader.item ? behaviorLoader.item.implicitHeight : 0;
+                        return appearanceSection.implicitHeight;
+                    }
+                    z: 1
 
-                Layout.fillWidth: true
-                implicitHeight: Math.max(zoneLeadingLabel.implicitHeight, leadingField.implicitHeight)
-                                + NexusStyle.padding.medium * 2
-
-                RowLayout {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: NexusStyle.padding.largeIncreased
-                    anchors.rightMargin: NexusStyle.padding.largeIncreased
-                    spacing: NexusStyle.padding.small
-
-                    StyledText {
-                        id: zoneLeadingLabel
-
-                        text: root.horizontalBar ? I18n.tr("Left") : I18n.tr("Top")
-                        color: Appearance.m3colors.m3onSurface
-                        font.pixelSize: NexusStyle.font.bodyMedium
+                    BarAppearanceSection {
+                        id: appearanceSection
+                        anchors.top: parent.top
+                        width: parent.width
+                        visible: root.barTab === "appearance"
                     }
 
-                    SortableMultiSelectField {
-                        id: leadingField
+                    Loader {
+                        id: modulesLoader
+                        anchors.top: parent.top
+                        width: parent.width
+                        active: root.barTab === "modules" || root._modulesActivated
+                        visible: root.barTab === "modules"
+                        onLoaded: SettingsSearch.retrySearch()
 
-                        Layout.fillWidth: true
-                        values: PersonalizationConfig.barLeadingComponents
-                        options: PersonalizationConfig.barComponentOptions
-                        zone: "leading"
-                        dragCoordinator: dragCoordinator
-                        onToggled: componentId => PersonalizationConfig.toggleBarComponent(componentId, zone)
-                        onRemoved: componentId => PersonalizationConfig.removeBarComponent(componentId)
-                    }
-                }
-            }
-
-            ConnectedRect {
-                id: trailingZoneRow
-
-                Layout.fillWidth: true
-                implicitHeight: Math.max(zoneTrailingLabel.implicitHeight, trailingField.implicitHeight)
-                                + NexusStyle.padding.medium * 2
-
-                RowLayout {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: NexusStyle.padding.largeIncreased
-                    anchors.rightMargin: NexusStyle.padding.largeIncreased
-                    spacing: NexusStyle.padding.small
-
-                    StyledText {
-                        id: zoneTrailingLabel
-
-                        text: root.horizontalBar ? I18n.tr("Right") : I18n.tr("Bottom")
-                        color: Appearance.m3colors.m3onSurface
-                        font.pixelSize: NexusStyle.font.bodyMedium
+                        sourceComponent: BarModulesSection {
+                            onIslandRequested: root.openSection("island")
+                            onWidgetEditorRequested: entryUid => root.openWidgetEditor(entryUid)
+                            onGroupEditorRequested: groupUid => capsuleGroupDialog.openGroup(groupUid)
+                        }
                     }
 
-                    SortableMultiSelectField {
-                        id: trailingField
+                    Loader {
+                        id: behaviorLoader
+                        anchors.top: parent.top
+                        width: parent.width
+                        active: root.barTab === "behavior" || root._behaviorActivated
+                        visible: root.barTab === "behavior"
+                        onLoaded: SettingsSearch.retrySearch()
 
-                        Layout.fillWidth: true
-                        values: PersonalizationConfig.barTrailingComponents
-                        options: PersonalizationConfig.barComponentOptions
-                        zone: "trailing"
-                        dragCoordinator: dragCoordinator
-                        onToggled: componentId => PersonalizationConfig.toggleBarComponent(componentId, zone)
-                        onRemoved: componentId => PersonalizationConfig.removeBarComponent(componentId)
-                    }
-                }
-            }
-
-            ConnectedRect {
-                id: quickSettingsCard
-
-                last: true
-                Layout.fillWidth: true
-                implicitHeight: quickSettingsColumn.implicitHeight + NexusStyle.padding.medium * 2
-
-                ColumnLayout {
-                    id: quickSettingsColumn
-
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: NexusStyle.padding.largeIncreased
-                    anchors.rightMargin: NexusStyle.padding.largeIncreased
-                    spacing: NexusStyle.padding.small
-
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: I18n.tr("Quick settings widgets")
-                        color: Appearance.m3colors.m3onSurface
-                        font.pixelSize: NexusStyle.font.bodyMedium
-                        elide: Text.ElideRight
-                    }
-
-                    SortableMultiSelectField {
-                        id: quickSettingsField
-
-                        Layout.fillWidth: true
-                        values: PersonalizationConfig.quickSettingsComponents
-                        options: PersonalizationConfig.quickSettingsComponentOptions
-                        zone: "quickSettings"
-                        dragCoordinator: quickSettingsDragCoordinator
-                        onToggled: componentId => PersonalizationConfig.toggleQuickSettingsComponent(
-                                                      componentId)
-                        onRemoved: componentId => PersonalizationConfig.removeQuickSettingsComponent(
-                                                      componentId)
+                        sourceComponent: BarBehaviorSection {}
                     }
                 }
             }
         }
+    }
 
-        LayoutDragCoordinator {
-            id: dragCoordinator
+    Loader {
+        id: islandLoader
 
-            anchors.fill: parent
-            z: 1000
-            fields: [leadingField, trailingField]
-            onDropped: (componentId, targetZone, targetIndex) => PersonalizationConfig.moveBarComponent(
-                                                                     componentId, targetZone, targetIndex)
+        onLoaded: {
+            SettingsSearch.retrySearch();
+            if (item && "parentModal" in item)
+                item.parentModal = Qt.binding(() => root.parentModal);
+            if (item && "presentationActive" in item)
+                item.presentationActive = Qt.binding(() => root.presentationActive && root.currentSection === "island");
+            if (root.pendingIslandSection !== "" && item && typeof item.openSection === "function")
+                item.openSection(root.pendingIslandSection);
+            root.pendingIslandSection = "";
         }
 
-        LayoutDragCoordinator {
-            id: quickSettingsDragCoordinator
+        anchors.fill: parent
+        active: root.currentSection === "island"
+        visible: root.currentSection === "island"
+        source: {
+            const route = SpotlightCatalog.route("bar.island");
+            return root.currentSection === "island" && route && route.sourceUrl ? route.sourceUrl : "";
+        }
+    }
 
-            anchors.fill: parent
-            z: 1001
-            fields: [quickSettingsField]
-            onDropped: (componentId, targetZone, targetIndex)
-                       => PersonalizationConfig.moveQuickSettingsComponent(componentId, targetIndex)
+    Loader {
+        id: widgetEditorLoader
+
+        anchors.fill: parent
+        active: root.currentSection === "widget"
+        visible: active
+
+        sourceComponent: BarWidgetPage {
+            widgetUid: root.widgetEditorUid
+            onBackRequested: root.showOverview()
+            onRouteRequested: section => root.openSection(section)
+            onGroupEditRequested: groupUid => capsuleGroupDialog.openGroup(groupUid)
         }
     }
 }

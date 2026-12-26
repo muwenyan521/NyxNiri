@@ -6,7 +6,9 @@ import qs.commons
 import qs.services
 import qs.ui
 import qs.commons.i18n
-import qs.ui
+import qs.ui.m3 as M3
+import qs.ui.preferences
+import "components"
 
 // Connection profile editor (T3 M4): atom rows inside the network config
 // modal. Basic information rides the info atom, IPv4 method the toggle +
@@ -44,8 +46,7 @@ StyledFlickable {
         }
         return null;
     }
-    readonly property var nativeNetwork: target && target.nativeNetwork ? target.nativeNetwork : profile
-                                                                          ? profile.nativeNetwork : null
+    readonly property var nativeNetwork: target && target.nativeNetwork ? target.nativeNetwork : profile ? profile.nativeNetwork : null
     readonly property bool connectionIsActive: !!(nativeNetwork && nativeNetwork.connected)
     readonly property var wiredDevice: isWired && profile ? NetworkService.wiredDevices.find(device => {
         return device.deviceName === profile.deviceName;
@@ -63,19 +64,13 @@ StyledFlickable {
     property bool saving: false
     property string errorMessage: ""
     property string successMessage: ""
-    readonly property bool dirty: original && (mode !== original.method || address.trim()
-                                               !== original.address || gateway.trim() !== original.gateway
-                                               || normalizeDns(dns) !== normalizeDns(original.dns)
-                                               || autoconnect !== original.autoconnect)
+    readonly property bool dirty: original && (mode !== original.method || address.trim() !== original.address || gateway.trim() !== original.gateway || normalizeDns(dns) !== normalizeDns(original.dns) || autoconnect !== original.autoconnect)
     readonly property bool addressValid: mode !== "manual" || validCidr(address)
-    readonly property bool gatewayValid: mode !== "manual" || gateway.trim() === "" || validIpv4(gateway.trim(
-                                                                                                     ))
+    readonly property bool gatewayValid: mode !== "manual" || gateway.trim() === "" || validIpv4(gateway.trim())
 
-    readonly property bool dnsValid: mode === "auto" || (mode === "manual" && normalizeDns(dns).length === 0)
-                                     || (normalizeDns(dns).length > 0 && normalizeDns(dns).split(",").every(
-                                             value => {
-                                                 return validIpv4(value);
-                                             }))
+    readonly property bool dnsValid: mode === "auto" || (mode === "manual" && normalizeDns(dns).length === 0) || (normalizeDns(dns).length > 0 && normalizeDns(dns).split(",").every(value => {
+            return validIpv4(value);
+        }))
     readonly property bool formValid: addressValid && gatewayValid && dnsValid
 
     signal profileForgotten
@@ -92,8 +87,7 @@ StyledFlickable {
 
     function validCidr(value) {
         const pieces = String(value || "").trim().split("/");
-        return pieces.length === 2 && validIpv4(pieces[0]) && /^\d{1,2}$/.test(pieces[1]) && Number(pieces[1])
-                >= 0 && Number(pieces[1]) <= 32;
+        return pieces.length === 2 && validIpv4(pieces[0]) && /^\d{1,2}$/.test(pieces[1]) && Number(pieces[1]) >= 0 && Number(pieces[1]) <= 32;
     }
 
     function normalizeDns(value) {
@@ -131,7 +125,7 @@ StyledFlickable {
 
     clip: true
     contentWidth: width
-    contentHeight: contentColumn.implicitHeight + NexusStyle.padding.large * 2
+    contentHeight: contentColumn.implicitHeight + M3Tokens.padding.large * 2
     Component.onCompleted: root.resetEditor()
     onTargetChanged: root.resetEditor()
     onProfileChanged: {
@@ -139,8 +133,7 @@ StyledFlickable {
         if (uuid === root.loadedProfileUuid)
             return;
 
-        if (root.target && root.target.nativeSettings && uuid.length === 0 && root.loadedProfileUuid.length
-                > 0) {
+        if (root.target && root.target.nativeSettings && uuid.length === 0 && root.loadedProfileUuid.length > 0) {
             root.profileRemoved = true;
             root.original = null;
             root.loadedProfileUuid = "";
@@ -150,8 +143,7 @@ StyledFlickable {
         const discardedChanges = root.dirty;
         root.loadProfile();
         if (discardedChanges)
-            root.errorMessage = I18n.tr(
-                        "The active network profile changed; unapplied changes were discarded");
+            root.errorMessage = I18n.tr("The active network profile changed; unapplied changes were discarded");
     }
 
     Connections {
@@ -161,9 +153,7 @@ StyledFlickable {
 
             root.saving = false;
             root.errorMessage = "";
-            root.successMessage = root.nativeNetwork && root.nativeNetwork.connected ? I18n.tr(
-                                                                                           "Profile saved; reconnect to fully apply the new IPv4 settings") :
-                                                                                       I18n.tr("Profile saved");
+            root.successMessage = root.nativeNetwork && root.nativeNetwork.connected ? I18n.tr("Profile saved; reconnect to fully apply the new IPv4 settings") : I18n.tr("Profile saved");
             root.loadProfile();
         }
 
@@ -197,29 +187,32 @@ StyledFlickable {
     ColumnLayout {
         id: contentColumn
 
-        width: Math.min(640, Math.max(0, root.width - NexusStyle.padding.largeIncreased * 2))
-        x: Math.max(NexusStyle.padding.largeIncreased, (root.width - width) / 2)
-        y: NexusStyle.padding.largeIncreased
-        spacing: NexusStyle.padding.extraSmall / 2
+        width: Math.min(M3Tokens.dp(640), Math.max(0, root.width - M3Tokens.padding.largeIncreased * 2))
+        x: Math.max(M3Tokens.padding.largeIncreased, (root.width - width) / 2)
+        y: M3Tokens.padding.largeIncreased
+        spacing: M3Tokens.dp(2)
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: NexusStyle.padding.small
+            spacing: M3Tokens.spacing.small
 
-            ActionButton {
+            M3.Button {
+                size: "xs"
+                variant: "tonal"
                 visible: root.connectionIsActive
                 text: I18n.tr("Disconnect")
-                iconName: "link_off"
+                icon: "link_off"
                 enabled: !NetworkService.busy
                 onClicked: NetworkService.disconnectNetwork(root.target)
             }
 
-            ActionButton {
+            M3.Button {
+                size: "xs"
+                variant: "filled"
                 visible: root.nativeNetwork && !root.connectionIsActive
                 text: I18n.tr("Connect")
-                iconName: "link"
-                enabled: !NetworkService.busy && (!root.isWired || root.wiredDevice
-                                                  && root.wiredDevice.hasLink)
+                icon: "link"
+                enabled: !NetworkService.busy && (!root.isWired || root.wiredDevice && root.wiredDevice.hasLink)
                 onClicked: {
                     if (root.profile)
                         NetworkService.connectProfile(root.profile);
@@ -228,10 +221,12 @@ StyledFlickable {
                 }
             }
 
-            ActionButton {
+            M3.Button {
+                size: "xs"
+                variant: "outlined"
                 visible: root.profile !== null && !root.isWired
                 text: I18n.tr("Forget")
-                iconName: "delete"
+                icon: "delete"
                 enabled: !NetworkService.busy && !root.saving
                 onClicked: {
                     root.errorMessage = "";
@@ -280,8 +275,7 @@ StyledFlickable {
         PreferenceInfo {
             last: true
             label: I18n.tr("Interface")
-            subtext: root.profile ? root.profile.deviceName : root.target ? root.target.deviceName
-                                                                            || root.target.name : "—"
+            subtext: root.profile ? root.profile.deviceName : root.target ? root.target.deviceName || root.target.name : "—"
         }
 
         // IPv4
@@ -334,15 +328,13 @@ StyledFlickable {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: NexusStyle.padding.small
+                spacing: M3Tokens.spacing.small
 
                 OutlinedTextField {
                     Layout.fillWidth: true
                     labelText: I18n.tr("IPv4 address / CIDR")
                     text: root.address
-                    errorText: root.addressTouched && !root.addressValid ? I18n.tr(
-                                                                               "Enter a valid IPv4 CIDR, such as 192.168.1.50/24") :
-                                                                           ""
+                    errorText: root.addressTouched && !root.addressValid ? I18n.tr("Enter a valid IPv4 CIDR, such as 192.168.1.50/24") : ""
                     onTextChanged: root.address = text
                     onEditingFinished: root.addressTouched = true
                 }
@@ -351,9 +343,7 @@ StyledFlickable {
                     Layout.fillWidth: true
                     labelText: I18n.tr("Gateway")
                     text: root.gateway
-                    errorText: root.gatewayTouched && !root.gatewayValid ? I18n.tr(
-                                                                               "Enter a valid IPv4 gateway") :
-                                                                           ""
+                    errorText: root.gatewayTouched && !root.gatewayValid ? I18n.tr("Enter a valid IPv4 gateway") : ""
                     onTextChanged: root.gateway = text
                     onEditingFinished: root.gatewayTouched = true
                 }
@@ -373,9 +363,7 @@ StyledFlickable {
                 anchors.verticalCenter: parent.verticalCenter
                 labelText: I18n.tr("DNS")
                 text: root.dns
-                errorText: root.dnsTouched && !root.dnsValid ? I18n.tr(
-                                                                   "Enter at least one valid IPv4 DNS address") :
-                                                               ""
+                errorText: root.dnsTouched && !root.dnsValid ? I18n.tr("Enter at least one valid IPv4 DNS address") : ""
                 onTextChanged: root.dns = text
                 onEditingFinished: root.dnsTouched = true
             }
@@ -389,28 +377,31 @@ StyledFlickable {
                 Layout.fillWidth: true
             }
 
-            MaterialLoadingIndicator {
-                Layout.preferredWidth: 32
-                Layout.preferredHeight: 32
+            M3.LoadingIndicator {
+                Layout.preferredWidth: M3Tokens.dp(32)
+                Layout.preferredHeight: M3Tokens.dp(32)
+                size: M3Tokens.dp(32)
                 contained: false
+                running: root.saving
                 visible: root.saving
             }
 
-            ActionButton {
+            M3.Button {
+                size: "s"
+                variant: "filled"
                 text: I18n.tr("Apply")
-                iconName: "save"
-                filled: true
+                icon: "save"
                 enabled: root.dirty && root.formValid && !root.saving
                 onClicked: {
                     root.errorMessage = "";
                     root.successMessage = "";
                     root.saving = NetworkService.writeProfile(root.profile, {
-                                                                  "method": root.mode,
-                                                                  "address": root.address.trim(),
-                                                                  "gateway": root.gateway.trim(),
-                                                                  "dns": root.normalizeDns(root.dns),
-                                                                  "autoconnect": root.autoconnect
-                                                              });
+                        "method": root.mode,
+                        "address": root.address.trim(),
+                        "gateway": root.gateway.trim(),
+                        "dns": root.normalizeDns(root.dns),
+                        "autoconnect": root.autoconnect
+                    });
                 }
             }
         }

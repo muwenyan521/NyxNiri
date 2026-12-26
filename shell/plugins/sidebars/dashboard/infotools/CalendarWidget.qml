@@ -8,6 +8,8 @@ import qs.services
 import "CalendarLayout.js" as CalendarLayout
 import "../../../../commons/DateFormat.js" as DateFormat
 import qs.commons.i18n
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 Item {
     id: root
@@ -168,7 +170,7 @@ Item {
             implicitWidth: headerText.implicitWidth
             implicitHeight: Math.max(headerText.implicitHeight, headerIcon.implicitHeight)
 
-            Text {
+            StyledText {
                 id: headerText
 
                 anchors.centerIn: parent
@@ -176,7 +178,7 @@ Item {
                 text: headerButton.buttonText
                 color: Appearance.colors.colOnLayer1
                 font.family: Fonts.ui
-                font.pixelSize: 14
+                font.pixelSize: NexusStyle.font.bodyMedium
             }
 
             MaterialSymbol {
@@ -190,7 +192,7 @@ Item {
             }
         }
 
-        StyledToolTip {
+        PopupToolTip {
             text: headerButton.tooltipText
             alternativeVisibleCondition: headerButton.activeFocus
             visible: headerButton.tooltipText.length > 0
@@ -209,29 +211,22 @@ Item {
         toggled: todayState === 1
         buttonRadius: Appearance.rounding.small
         containerColor: dayButton.todayState === 1 ? Appearance.colors.colPrimary : "transparent"
-        stateLayerColor: dayButton.todayState === 1 ? Appearance.colors.colPrimaryHover :
-                                                      Appearance.colors.colLayer1Hover
-        pressedStateLayerColor: dayButton.todayState === 1 ? Appearance.colors.colPrimaryActive :
-                                                             Appearance.colors.colLayer1Active
-        rippleColor: dayButton.todayState === 1 ? Appearance.colors.colOnPrimary :
-                                                  Appearance.colors.colOnLayer1
+        stateLayerColor: dayButton.todayState === 1 ? Appearance.colors.colPrimaryHover : Appearance.colors.colLayer1Hover
+        pressedStateLayerColor: dayButton.todayState === 1 ? Appearance.colors.colPrimaryActive : Appearance.colors.colLayer1Active
+        rippleColor: dayButton.todayState === 1 ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
 
-        contentItem: Text {
+        contentItem: StyledText {
             text: dayButton.day
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            color: dayButton.todayState === 1 ? Appearance.colors.colOnPrimary : dayButton.todayState === 0
-                                                ? Appearance.colors.colOnLayer1 :
-                                                  Appearance.colors.colOutlineVariant
+            color: dayButton.todayState === 1 ? Appearance.colors.colOnPrimary : dayButton.todayState === 0 ? Appearance.colors.colOnLayer1 : Appearance.colors.colOutlineVariant
             font.family: Fonts.ui
-            font.pixelSize: 14
+            font.pixelSize: NexusStyle.font.bodyMedium
             font.weight: dayButton.bold ? Font.DemiBold : Font.Normal
 
             Behavior on color {
-                ColorAnimation {
-                    duration: Appearance.animation.expressiveDefaultEffects.duration
-                    easing.type: Appearance.animation.expressiveDefaultEffects.type
-                    easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
+                M3.ColorAnim {
+                    speed: M3Motion.normal
                 }
             }
         }

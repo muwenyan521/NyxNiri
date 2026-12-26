@@ -1,0 +1,278 @@
+# Nyxuri Shell builtin template registry.
+#
+# Rendered by services TemplateService through commons TemplateExpr.js
+# (Noctalia-compatible expression subset). matugen takes no part in template
+# rendering: it only extracts the palettes (P4 contract).
+#
+# input_path resolves like the registry parser always did: relative to this
+# directory, or absolute, or ~/$HOME-prefixed. $TEMPLATE_DIR inside hooks
+# expands to the rendered template's directory at runtime.
+#
+# The gtk/niri/palette entries consume the shared template pool deployed to
+# ~/.config/nyxuri/templates/ by the `theme` unit (KM4/P5 neutral pool —
+# namespace-free, survives without the noctalia unit); on a checkout without
+# that pool these entries surface as invalid instead of silently vanishing.
+
+[config]
+version_check = false
+
+# Display catalog metadata (Noctalia v5 style): separates UI labels, categories,
+# grouping and compositor applicability from the [templates.*] render entries.
+[catalog.kitty]
+name = "Kitty"
+category = "terminal"
+icon = "terminal"
+description = "Terminal color scheme"
+
+[catalog.btop]
+name = "btop"
+category = "terminal"
+icon = "monitoring"
+description = "System monitor theme"
+
+[catalog.starship]
+name = "Starship"
+category = "terminal"
+icon = "code"
+description = "Shell prompt palette"
+
+[catalog.alacritty]
+name = "Alacritty"
+category = "terminal"
+icon = "terminal"
+description = "Terminal color scheme"
+
+[catalog.foot]
+name = "Foot"
+category = "terminal"
+icon = "terminal"
+description = "Terminal color scheme"
+
+[catalog.ghostty]
+name = "Ghostty"
+category = "terminal"
+icon = "terminal"
+description = "Terminal color scheme"
+
+[catalog.wezterm]
+name = "WezTerm"
+category = "terminal"
+icon = "terminal"
+description = "Terminal color scheme"
+
+[catalog.cava]
+name = "Cava"
+category = "audio"
+icon = "graphic_eq"
+description = "Audio visualizer colors"
+
+[catalog.helix]
+name = "Helix"
+category = "editor"
+icon = "code"
+description = "Editor color scheme"
+
+[catalog.qt5ct]
+name = "Qt"
+category = "system"
+icon = "layers"
+description = "Qt5/Qt6 color scheme"
+group = "qt"
+
+[catalog.qt6ct]
+name = "Qt"
+category = "system"
+icon = "layers"
+description = "Qt5/Qt6 color scheme"
+group = "qt"
+
+[catalog.kcolorscheme]
+name = "KColorScheme"
+category = "system"
+icon = "palette"
+description = "KDE color scheme"
+
+[catalog.fuzzel]
+name = "Fuzzel"
+category = "launcher"
+icon = "search"
+description = "Launcher color scheme"
+
+[catalog.walker]
+name = "Walker"
+category = "launcher"
+icon = "search"
+description = "Launcher stylesheet"
+
+[catalog.firefox_chrome]
+name = "Firefox"
+category = "browser"
+icon = "public"
+description = "Browser Material You stylesheet"
+group = "firefox"
+
+[catalog.firefox_content]
+name = "Firefox"
+category = "browser"
+icon = "public"
+description = "Browser Material You stylesheet"
+group = "firefox"
+
+[catalog.gtk3]
+name = "GTK 3"
+category = "system"
+icon = "layers"
+description = "GTK 3 stylesheet"
+
+[catalog.gtk4]
+name = "GTK 4"
+category = "system"
+icon = "layers"
+description = "GTK 4 stylesheet"
+
+[catalog.palette_toml]
+name = "Shared palette"
+category = "system"
+icon = "palette"
+description = "Neutral palette export"
+
+[catalog.niri_glow]
+name = "Niri glow"
+category = "compositor"
+icon = "window"
+description = "Border and ring colors"
+compositor = "niri"
+
+[catalog.umbriel_colors]
+name = "Umbriel"
+category = "compositor"
+icon = "window"
+description = "Compositor color tokens"
+compositor = "umbriel"
+
+[catalog.fcitx5_theme]
+name = "Fcitx5"
+category = "input"
+icon = "keyboard"
+description = "NyxMellow dynamic skin"
+group = "fcitx5"
+
+[catalog.fcitx5_panel]
+name = "Fcitx5"
+category = "input"
+icon = "keyboard"
+description = "NyxMellow dynamic skin"
+group = "fcitx5"
+
+[catalog.fcitx5_highlight]
+name = "Fcitx5"
+category = "input"
+icon = "keyboard"
+description = "NyxMellow dynamic skin"
+group = "fcitx5"
+
+[templates.kitty]
+input_path = "kitty/kitty.conf"
+output_path = "~/.config/kitty/themes/nyxuri.conf"
+post_hook = "bash \"$TEMPLATE_DIR/kitty-apply.sh\""
+
+[templates.btop]
+input_path = "btop/btop.theme"
+output_path = "~/.config/btop/themes/nyxuri.theme"
+post_hook = "bash \"$TEMPLATE_DIR/btop-apply.sh\""
+
+[templates.starship]
+input_path = "starship/starship.toml"
+output_path = "~/.cache/nyxuri/starship-palette.toml"
+post_hook = "bash \"$TEMPLATE_DIR/starship-apply.sh\""
+
+# Vendored opt-in templates (all templates stay disabled until explicitly enabled).
+[templates.alacritty]
+input_path = "alacritty/alacritty.toml"
+output_path = "~/.config/alacritty/themes/nyxuri.toml"
+
+[templates.foot]
+input_path = "foot/foot"
+output_path = "~/.config/foot/themes/nyxuri"
+
+[templates.ghostty]
+input_path = "ghostty/ghostty"
+output_path = "~/.config/ghostty/themes/nyxuri"
+
+[templates.wezterm]
+input_path = "wezterm/wezterm.toml"
+output_path = "~/.config/wezterm/colors/Nyxuri.toml"
+
+[templates.cava]
+input_path = "cava/cava.ini"
+output_path = "~/.config/cava/themes/nyxuri"
+
+[templates.helix]
+input_path = "helix/helix.toml"
+output_path = "~/.config/helix/themes/nyxuri.toml"
+post_hook = "pkill -USR1 -x 'hx|helix' || true"
+
+[templates.qt5ct]
+input_path = "qt/qtct.conf"
+output_path = "~/.config/qt5ct/colors/nyxuri.conf"
+
+[templates.qt6ct]
+input_path = "qt/qtct.conf"
+output_path = "~/.config/qt6ct/colors/nyxuri.conf"
+
+[templates.kcolorscheme]
+input_path = "kde/kcolorscheme.colors"
+output_path = "~/.local/share/color-schemes/nyxuri.colors"
+
+[templates.fuzzel]
+input_path = "fuzzel/fuzzel.conf"
+output_path = "~/.config/fuzzel/themes/nyxuri.conf"
+
+[templates.walker]
+input_path = "walker/walker.css"
+output_path = "~/.config/walker/themes/nyxuri.css"
+
+[templates.firefox_chrome]
+input_path = "browser/firefox-userChrome.css"
+output_path = "~/.cache/nyxuri/firefox-userChrome.css"
+
+[templates.firefox_content]
+input_path = "browser/firefox-userContent.css"
+output_path = "~/.cache/nyxuri/firefox-userContent.css"
+post_hook = "python3 \"$SCRIPTS_DIR/theme/sync-firefox-m3.py\" sync-firefox"
+
+# Shared template pool (rendered for whichever shell is active).
+[templates.gtk3]
+input_path = "~/.config/nyxuri/templates/gtk-3.0.css"
+output_path = "~/.config/gtk-3.0/gtk.css"
+
+[templates.gtk4]
+input_path = "~/.config/nyxuri/templates/gtk-4.0.css"
+output_path = "~/.config/gtk-4.0/gtk.css"
+
+[templates.niri_glow]
+input_path = "~/.config/nyxuri/templates/niri-glow-material-you.kdl"
+output_path = "~/.config/niri/colors.kdl"
+
+[templates.umbriel_colors]
+input_path = "~/.config/nyxuri/templates/umbriel.toml"
+output_path = "~/.config/umbriel/colors.toml"
+
+[templates.palette_toml]
+input_path = "~/.config/nyxuri/templates/palette.toml"
+output_path = "~/.cache/nyxuri/palette.toml"
+
+# Fcitx5 NyxMellow 动态皮肤（mellow 形状 + Material You 自动取色）
+[templates.fcitx5_theme]
+input_path = "~/.local/share/fcitx5/themes/nyxmellow/templates/theme.conf"
+output_path = "~/.local/share/fcitx5/themes/nyxmellow/theme.conf"
+
+[templates.fcitx5_panel]
+input_path = "~/.local/share/fcitx5/themes/nyxmellow/templates/panel.svg"
+output_path = "~/.local/share/fcitx5/themes/nyxmellow/panel.svg"
+
+[templates.fcitx5_highlight]
+input_path = "~/.local/share/fcitx5/themes/nyxmellow/templates/highlight.svg"
+output_path = "~/.local/share/fcitx5/themes/nyxmellow/highlight.svg"
+post_hook = "busctl --user --auto-start=no call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
+

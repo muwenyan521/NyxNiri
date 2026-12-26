@@ -6,9 +6,9 @@ The atomic_replace_item swap-then-preserve is the heart of Nyxuri's deploy
 snapshot (files referenced by name, e.g. niri/monitor.kdl), and the ownership
 carry (#139): dest entries the engine cannot explain as its own template
 output are carried into the new directory verbatim — a swap never destroys
-what it cannot account for. The carry verdict is judged against the ledger
-baseline injected by the caller; this module never reads the ledger itself
-(star layering, plugin-model.md §2).
+what it cannot account for. The carry verdict is judged against the state
+baseline injected by the caller; this module never reads the state store itself
+(plugin-model.md §2).
 """
 
 import fnmatch
@@ -20,15 +20,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
-from nyxuri.core import get_env, log_msg, register_temp_path, remove_path
-from nyxuri.core import msg
+from nyxuri.system.env import get_env, log_msg, register_temp_path, remove_path
+from nyxuri.system.i18n import msg
 
 
 @dataclass(frozen=True)
 class CarryPolicy:
-    """Ownership-carry directive threaded from the transaction layer (#139).
+    """Ownership-carry directive threaded from the engine layer (#139).
 
-    ``baselines`` maps plugin id → the ledger ``files`` snapshot (hashes of what
+    ``baselines`` maps plugin id → the state ``files`` snapshot (hashes of what
     the engine last laid) or None for plugins with no record (Ghost). ``unknown``
     decides the baseline-absent case: True = carry (update — 宁可错保), False =
     the engine claims its payload names (install/``on`` adoption). ``carried``
@@ -144,6 +144,9 @@ def _include_could_match(rel_str: str, patterns: List[str]) -> bool:
     return False
 
 
+from nyxuri.deploy.manifest import REPO_META_NAMES, payload_matches
+
+
 def _base_deploy_ignore_factory(
     root_src: Path,
     include_patterns: Optional[List[str]] = None,
@@ -155,7 +158,7 @@ def _base_deploy_ignore_factory(
     exc = [p for p in (exclude_patterns or []) if p and p.strip()]
 
     def _ignore(src_dir, names):
-        skip = {n for n in names if n in ("__pycache__", "manifest.toml", "hooks")}
+        skip = {n for n in names if n in REPO_META_NAMES}
         if Path(src_dir) == root:
             if "__forms__" in names:
                 skip.add("__forms__")
@@ -187,37 +190,42 @@ def _base_deploy_ignore_factory(
     return _ignore
 
 
-def _deploy_ignore_factory(root_src: Path):
+def _deploy_ignore_factory(root_src: Path, payload: Optional[List[str]] = None):
     """copytree ignore: drop repo-only entries that must not ship to ~/.config.
 
     - manifest.toml: self-describing manifest (Nyxuri metadata, §10.4 boundary)
     - __pycache__: bytecode cache, never user config
-    - hooks/: plugin lifecycle hooks (declared side effects, run by transaction only)
+    - hooks/: plugin lifecycle hooks (declared side effects, run by engine only)
+    - .git/ & .github/: git transport & CI metadata, never user config
     - __forms__/: top-level variant source tree (only at app root, not nested)
+    - payload: optional whitelist of relative paths to ship
     """
     root = root_src
+    allow = list(payload) if payload else []
 
     def _ignore(src_dir, names):
-        skip = {n for n in names if n in ("__pycache__", "manifest.toml", "hooks")}
-        if Path(src_dir) == root:
-            if "__forms__" in names:
-                skip.add("__forms__")
+        skip = {n for n in names if n in REPO_META_NAMES}
+        cur_dir = Path(src_dir)
+        if cur_dir == root and "__forms__" in names:
+            skip.add("__forms__")
+        if allow:
+            for name in names:
+                if name in skip:
+                    continue
+                item_path = cur_dir / name
+                try:
+                    rel_str = item_path.relative_to(root).as_posix()
+                except ValueError:
+                    rel_str = name
+                is_dir = item_path.is_dir() and not item_path.is_symlink()
+                if not payload_matches(rel_str, allow, is_dir=is_dir):
+                    skip.add(name)
         return skip
 
     return _ignore
 
 
-def _path_identity(path: Path) -> str:
-    """Content identity in the ledger snapshot's encoding (symlink → ``link:``).
-
-    Must stay byte-compatible with ``transaction._hash_file`` so carried
-    verdicts compare equal against ledger baselines.
-    """
-    try:
-        if path.is_symlink():
-            return "link:" + os.readlink(path)
-    except OSError:
-        return ""
+def hash_file(path: Path) -> str:
     digest = hashlib.sha256()
     try:
         with open(path, "rb") as fh:
@@ -226,6 +234,15 @@ def _path_identity(path: Path) -> str:
     except OSError:
         return ""
     return digest.hexdigest()
+
+
+def _path_identity(path: Path) -> str:
+    try:
+        if path.is_symlink():
+            return "link:" + os.readlink(path)
+    except OSError:
+        return ""
+    return hash_file(path)
 
 
 def _walk_rels(root: Path) -> Iterator[Tuple[str, Path]]:
@@ -240,7 +257,7 @@ def _walk_rels(root: Path) -> Iterator[Tuple[str, Path]]:
     for dirpath, dirs, files in os.walk(root):
         keep = []
         for d in dirs:
-            if "__custom__" in d or d == "__pycache__":
+            if "__custom__" in d or d in ("__pycache__", ".git", ".github"):
                 continue
             p = Path(dirpath) / d
             if p.is_symlink():
@@ -255,6 +272,103 @@ def _walk_rels(root: Path) -> Iterator[Tuple[str, Path]]:
             yield p.relative_to(root).as_posix(), p
 
 
+def _swap_journal_dir() -> Path:
+    return get_env().state_dir / "swap-journal"
+
+
+def _swap_journal_file(dest: Path) -> Path:
+    key = hashlib.sha256(str(dest).encode("utf-8")).hexdigest()[:16]
+    return _swap_journal_dir() / f"{key}.json"
+
+
+def _swap_journal_begin(dest: Path, old_dest: Path, tmp_new: Path) -> None:
+    """Record the two-rename swap window so a killed run can be repaired.
+
+    Without this record an ``x.old.<pid>`` directory is indistinguishable
+    from a user folder that merely looks like one, so recovery only ever
+    touches swaps that were actually in flight.
+    """
+    import json
+
+    record = {"dest": str(dest), "old": str(old_dest), "new": str(tmp_new)}
+    try:
+        journal = _swap_journal_file(dest)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        journal.write_text(json.dumps(record), encoding="utf-8")
+    except OSError as exc:
+        log_msg("WARN", f"could not journal swap for {dest}: {exc}")
+
+
+def _swap_journal_end(dest: Path) -> None:
+    try:
+        _swap_journal_file(dest).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _park_orphan(orphan: Path) -> None:
+    target = get_env().state_dir / "recovered" / orphan.name
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists() or target.is_symlink():
+            remove_path(target)
+        shutil.move(str(orphan), str(target))
+        log_msg("WARN", f"parked stale swap leftover at {target}")
+    except OSError as exc:
+        log_msg("WARN", f"could not park stale swap leftover {orphan}: {exc}")
+
+
+def recover_interrupted_swaps() -> List[str]:
+    """Repair swaps a killed run left half-done (crash-window recovery).
+
+    The swap renames dest aside, then renames the staged tree in. A SIGKILL
+    or power loss between those two renames leaves the living area missing
+    with its contents parked in ``<name>.old.<pid>``. Only journaled swaps
+    are repaired: an orphan whose living area is gone is renamed back into
+    place, one whose living area exists is parked in the state dir instead of
+    deleted, and any staged ``.new`` tree from that swap is discarded.
+    """
+    import json
+
+    recovered: List[str] = []
+    try:
+        journals = sorted(_swap_journal_dir().glob("*.json"))
+    except OSError:
+        return recovered
+    for journal in journals:
+        try:
+            record = json.loads(journal.read_text(encoding="utf-8"))
+            dest = Path(record["dest"])
+            old_dest = Path(record["old"])
+            tmp_new = Path(record["new"])
+        except (OSError, ValueError, KeyError, TypeError):
+            try:
+                journal.unlink(missing_ok=True)
+            except OSError:
+                pass
+            continue
+        base = dest.name
+        if dest.exists() or dest.is_symlink():
+            if old_dest.exists() or old_dest.is_symlink():
+                _park_orphan(old_dest)
+            recovered.append(base)
+        elif old_dest.exists() or old_dest.is_symlink():
+            try:
+                old_dest.rename(dest)
+                log_msg("WARN", f"restored living area from interrupted swap: {dest}")
+                recovered.append(base)
+            except OSError as exc:
+                log_msg("WARN", f"could not restore orphaned living area {old_dest}: {exc}")
+                continue
+        if tmp_new.exists() or tmp_new.is_symlink():
+            remove_path(tmp_new)
+        try:
+            journal.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return recovered
+
+
 def atomic_replace_item(
     src: Path, dest: Path, preserved_log: Optional[List[str]] = None,
     test_mode: bool = False, preserve: Optional[List[str]] = None,
@@ -267,6 +381,7 @@ def atomic_replace_item(
     carry_baseline: Optional[Dict[str, str]] = None,
     carry_unknown: bool = False,
     carried_out: Optional[Dict[str, str]] = None,
+    payload_whitelist: Optional[List[str]] = None,
 ) -> bool:
     """Atomic swap deployment via sibling temp directories with Dunder Protocol preservation.
 
@@ -282,7 +397,7 @@ def atomic_replace_item(
 
     Ownership carry (#139): with ``carry=True``, dest entries outside the
     dunder/preserve/preserve_values sets are judged against ``carry_baseline``
-    (the plugin's ledger ``files`` map — hashes of what the engine last laid).
+    (the plugin's state ``files`` map — hashes of what the engine last laid).
     Untouched engine-laid files follow the new template; untouched engine-laid
     files this deploy no longer lays (hook products) retire with the swap and
     are re-laid by the hook replay; user-modified and user-placed files are
@@ -302,6 +417,9 @@ def atomic_replace_item(
         register_temp_path(tmp_file)
         old_dest = None
         try:
+            if dest.is_dir() and not dest.is_symlink():
+                log_msg("ERROR", f"refusing to replace a directory with a single file: {dest}")
+                return False
             dest_parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, tmp_file)
             if dest.exists() or dest.is_symlink():
@@ -339,9 +457,13 @@ def atomic_replace_item(
                     remove_path(tmp_file)
                     return True
                 old_dest = dest.with_name(f"{dest.name}.old.{pid}")
-                dest.rename(old_dest)
-                tmp_file.rename(dest)
-                remove_path(old_dest)
+                _swap_journal_begin(dest, old_dest, tmp_file)
+                try:
+                    dest.rename(old_dest)
+                    tmp_file.rename(dest)
+                    remove_path(old_dest)
+                finally:
+                    _swap_journal_end(dest)
             else:
                 tmp_file.rename(dest)
             return True
@@ -352,6 +474,8 @@ def atomic_replace_item(
                     old_dest.rename(dest)
                 except Exception:
                     pass
+            if not isinstance(e, Exception):
+                raise
             log_msg("ERROR", f"Atomic replace failed for {dest}: {e}")
             return False
 
@@ -374,11 +498,16 @@ def atomic_replace_item(
                 src,
                 tmp_new,
                 symlinks=True,
-                ignore=_deploy_ignore_factory(src),
+                ignore=_deploy_ignore_factory(src, payload=payload_whitelist),
                 dirs_exist_ok=True,
             )
         else:
-            shutil.copytree(src, tmp_new, symlinks=True, ignore=_deploy_ignore_factory(src))
+            shutil.copytree(
+                src,
+                tmp_new,
+                symlinks=True,
+                ignore=_deploy_ignore_factory(src, payload=payload_whitelist),
+            )
 
         # Payload truth: identities of the incoming template, judged against
         # dest in the carry pass below. Computed before any injection so the
@@ -398,7 +527,7 @@ def atomic_replace_item(
                     preserve_entries.append(("dir", root, d))
                 for f in files:
                     if "__custom__" in f:
-                        if test_mode and f in ("scratchpad-items__custom__.toml", "orbit-items__custom__.toml"):
+                        if test_mode and f == "orbit-items__custom__.toml":
                             continue
                         preserve_entries.append(("file", root, f))
 
@@ -486,7 +615,7 @@ def atomic_replace_item(
         # Ownership carry (#139): a swap never destroys what the engine cannot
         # explain as its own output. Dunder / preserve / preserve_values
         # entries are exempt (their own mechanisms own them). The TENancy
-        # boundary is the LEDGER, not the payload: a baseline path the engine
+        # boundary is the state baseline, not the payload: a baseline path the engine
         # laid and the user never touched is engine-owned even when this
         # deploy no longer lays it (hook products) — it vanishes with the
         # swap and the hook replay re-lays it (KM3 restored).
@@ -548,6 +677,7 @@ def atomic_replace_item(
 
         if dest.exists() or dest.is_symlink():
             old_dest = dest.with_name(f"{dest.name}.old.{pid}")
+            _swap_journal_begin(dest, old_dest, tmp_new)
             dest.rename(old_dest)
             try:
                 tmp_new.rename(dest)
@@ -555,6 +685,8 @@ def atomic_replace_item(
             except Exception:
                 old_dest.rename(dest)
                 raise
+            finally:
+                _swap_journal_end(dest)
             return True
         else:
             tmp_new.rename(dest)
@@ -566,5 +698,19 @@ def atomic_replace_item(
                 old_dest.rename(dest)
             except OSError:
                 pass
+        if not isinstance(e, Exception):
+            raise
         log_msg("ERROR", f"Atomic replace failed for directory {dest}: {e}")
         return False
+
+
+def apply_manifest_chmod(dest: Path, manifest) -> None:
+    for pattern in manifest.chmod:
+        if not pattern or os.path.isabs(pattern) or ".." in pattern.replace("\\", "/").split("/"):
+            continue
+        for p in dest.glob(pattern):
+            if p.is_file():
+                try:
+                    p.chmod(0o755)
+                except OSError:
+                    pass

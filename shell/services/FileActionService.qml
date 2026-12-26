@@ -5,7 +5,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.commons
-import qs.app
 
 Singleton {
     id: root
@@ -15,9 +14,9 @@ Singleton {
         if ((action !== "open" && action !== "reveal") || typeof path !== "string" || !path.startsWith("/"))
             return;
         operation.createObject(root, {
-                                   action,
-                                   filePath: path
-                               });
+            action,
+            filePath: path
+        });
     }
 
     Component {
@@ -28,27 +27,33 @@ Singleton {
             required property string filePath
             command: [Paths.stableKey, "file", action, filePath, "--format", "json"]
             running: true
+            property bool settled: false
             stdout: StdioCollector {
                 id: output
+            }
+            function complete(response) {
+                if (request.settled)
+                    return;
+                request.settled = true;
+                root.finished(request.action, request.filePath, response);
+                request.destroy();
+            }
+            onRunningChanged: {
+                if (request.running || request.settled)
+                    return;
+                Qt.callLater(() => {
+                    if (!request.settled)
+                        request.complete(null);
+                });
             }
             onExited: exitCode => {
                 let response = null;
                 try {
                     response = JSON.parse(output.text);
-                    if (!response || response.schemaVersion !== 1 || response.command !== "file." + action
-                            || typeof response.ok !== "boolean" || (exitCode !== 0 && response.ok) || (response.ok && (
-                                                                                                           response.error
-                                                                                                           !== null
-                                                                                                           || typeof response.fileExists
-                                                                                                           !== "boolean"
-                                                                                                           || ["open",
-                                                                                                               "reveal", "directory"].indexOf(
-                                                                                                               response.mode)
-                                                                                                           === -1)))
+                    if (!response || response.schemaVersion !== 1 || response.command !== "file." + action || typeof response.ok !== "boolean" || (exitCode !== 0 && response.ok) || (response.ok && (response.error !== null || typeof response.fileExists !== "boolean" || ["open", "reveal", "directory"].indexOf(response.mode) === -1)))
                         response = null;
                 } catch (error) {}
-                root.finished(action, filePath, response);
-                request.destroy();
+                request.complete(response);
             }
         }
     }

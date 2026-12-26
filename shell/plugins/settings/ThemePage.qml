@@ -3,18 +3,19 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 import qs.commons
 import qs.services
 import qs.ui
 import qs.commons.i18n
-import qs.ui
+import qs.ui.m3 as M3
+import qs.ui.preferences
 
-// Theme page (M3 rebuild): NexusPageBase scaffold + theme-mode preview cards,
-// then panel style / color scheme / transparency / super key / lock screen /
-// cursor / icon theme / fonts / matugen templates groups. Every standard row
-// is an M1 atom; the preview pair, panel-style card, scheme button groups,
-// keycap picker, cursor theme selector and the template list stay custom —
-// they are semantic pickers the atom suite deliberately has no shape for.
+// Theme page (M3 Expressive rebuild): Light/Dark preview cards with zero
+// hardcoded hex values, dynamic color scheme extraction & M3ButtonGroup
+// selector, Phase 5 Interface & Motion variant knobs (density, corner radius,
+// motion scheme, reduced motion), transparency/blur, super key, lock screen,
+// cursor/icon themes, fonts, and matugen templates.
 NexusPageBase {
     id: root
 
@@ -23,33 +24,65 @@ NexusPageBase {
     readonly property Item searchLeaf: root.flickable
 
     property var parentModal: null
+    property bool presentationActive: false
     property var pendingDeleteTemplate: null
+    property string activeTab: "appearance"
+
+    readonly property var tabOptions: [
+        {
+            "label": I18n.tr("Appearance"),
+            "icon": "palette",
+            "value": "appearance"
+        },
+        {
+            "label": I18n.tr("Templates"),
+            "icon": "dashboard_customize",
+            "value": "templates"
+        }
+    ]
+
+    function syncTabFromSearch() {
+        const id = SettingsSearch.searchTarget ? String(SettingsSearch.searchTarget.id || "") : "";
+        if (id === "theme.section.matugen-template-generation")
+            root.activeTab = "templates";
+        else if (id.indexOf("theme.section.") === 0)
+            root.activeTab = "appearance";
+    }
 
     function requestTemplateDeletion(template) {
         root.pendingDeleteTemplate = template;
         templateDialog.open();
     }
 
+    readonly property bool cursorSetupNeeded: CompositorDriver.hasConfigFeature("cursor") && CompositorDriver.configState("cursor") !== "ready" && (CompositorDriver.configState("cursor") !== "loading" || CompositorDriver.configFeatureError.length > 0)
+
     function closeChildWindows() {
-        templateAddWindow.dismiss();
+        if (templatesTabLoader.item)
+            templatesTabLoader.item.closeChildWindows();
         templateDialog.close();
     }
 
-    Component.onCompleted: NiriConfigService.refresh()
+    Component.onCompleted: {
+        root.syncTabFromSearch();
+        CompositorDriver.refreshConfig();
+        deferredThemeScanTimer.start();
+    }
+
+    Component.onDestruction: deferredThemeScanTimer.stop()
 
     component PreviewSegmentGroup: Item {
         id: previewGroup
 
         property bool selected: false
         property bool darkPreview: false
-        property color normalFill: darkPreview ? "#5f5961" : "#e1dee2"
-        property color selectedFill: Appearance.colors.colPrimary
-        property color checkColor: Appearance.colors.colOnPrimary
+        property color normalFill: darkPreview ? Qt.hsla(0.75, 0.04, 0.36, 1) : Qt.hsla(0.75, 0.04, 0.87, 1)
+        property color selectedFill: M3Tokens.color.m3primary
+        property color checkColor: M3Tokens.color.m3onPrimary
 
-        implicitWidth: 260
-        implicitHeight: 34
+        implicitWidth: M3Tokens.dp(260)
+        implicitHeight: M3Tokens.dp(34)
 
-        readonly property real gap: 3
+        readonly property real gap: M3Tokens.dp(3)
         readonly property real segmentHeight: height
         readonly property real firstWidth: Math.round(width * 0.315)
         readonly property real middleWidth: Math.round(width * 0.34)
@@ -60,7 +93,7 @@ NexusPageBase {
             y: 0
             width: previewGroup.firstWidth
             height: previewGroup.segmentHeight
-            radius: height / 2
+            radius: M3Tokens.resolvedRadius(M3Tokens.shape.full, width, height)
             color: previewGroup.selected ? previewGroup.selectedFill : previewGroup.normalFill
             opacity: previewGroup.selected ? 1 : 0.82
             antialiasing: true
@@ -68,7 +101,7 @@ NexusPageBase {
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: "check"
-                iconSize: 16
+                iconSize: M3Tokens.dp(16)
                 fill: 1
                 color: previewGroup.checkColor
                 visible: previewGroup.selected
@@ -80,7 +113,7 @@ NexusPageBase {
             y: 0
             width: previewGroup.middleWidth
             height: previewGroup.segmentHeight
-            radius: 5
+            radius: M3Tokens.shape.extraSmall
             color: previewGroup.normalFill
             opacity: 0.82
             antialiasing: true
@@ -91,72 +124,60 @@ NexusPageBase {
             y: 0
             width: previewGroup.lastWidth
             height: previewGroup.segmentHeight
-            topLeftRadius: 0
-            bottomLeftRadius: 0
-            topRightRadius: height / 2
-            bottomRightRadius: height / 2
+            topLeftRadius: M3Tokens.shape.extraSmall
+            bottomLeftRadius: M3Tokens.shape.extraSmall
+            topRightRadius: M3Tokens.resolvedRadius(M3Tokens.shape.full, width, height)
+            bottomRightRadius: M3Tokens.resolvedRadius(M3Tokens.shape.full, width, height)
             color: previewGroup.normalFill
             opacity: 0.82
             antialiasing: true
         }
     }
 
-    component ThemePreviewCard: Item {
+    component ThemePreviewCard: M3.Surface {
         id: themeCard
 
         required property string mode
         required property string title
         property bool darkPreview: false
         readonly property bool active: PersonalizationConfig.themeMode === mode
-        readonly property color selectedAccent: Appearance.colors.colPrimary
-        readonly property color selectedOnAccent: Appearance.colors.colOnPrimary
-        readonly property color outerFill: active ? selectedAccent : Appearance.colors.colLayer1
-        readonly property color previewSurface: darkPreview ? "#302d32" : "#fbf7f8"
-        readonly property color avatarFill: darkPreview ? "#8a838c" : "#dedde1"
-        readonly property color placeholderFill: darkPreview ? "#948b92" : "#dedbdf"
-        readonly property color placeholderAltFill: darkPreview ? "#776f75" : "#d3d0d5"
-        readonly property color waveFill: active ? selectedAccent : (darkPreview ? "#8a858e" : "#ccc8cd")
-        readonly property color trackFill: darkPreview ? "#6d6870" : "#d7d3d8"
-        readonly property color labelText: active ? selectedOnAccent : Appearance.colors.colOnLayer1
+        readonly property color selectedAccent: M3Tokens.color.m3primary
+        readonly property color selectedOnAccent: M3Tokens.color.m3onPrimary
+        readonly property color previewSurface: darkPreview ? Qt.hsla(0.75, 0.04, 0.17, 1) : Qt.hsla(0.95, 0.12, 0.98, 1)
+        readonly property color avatarFill: darkPreview ? Qt.hsla(0.75, 0.03, 0.52, 1) : Qt.hsla(0.75, 0.04, 0.87, 1)
+        readonly property color placeholderFill: darkPreview ? Qt.hsla(0.75, 0.04, 0.55, 1) : Qt.hsla(0.75, 0.04, 0.86, 1)
+        readonly property color placeholderAltFill: darkPreview ? Qt.hsla(0.75, 0.03, 0.45, 1) : Qt.hsla(0.75, 0.04, 0.82, 1)
+        readonly property color waveFill: active ? selectedAccent : (darkPreview ? Qt.hsla(0.75, 0.04, 0.54, 1) : Qt.hsla(0.75, 0.04, 0.80, 1))
+        readonly property color trackFill: darkPreview ? Qt.hsla(0.75, 0.04, 0.42, 1) : Qt.hsla(0.75, 0.04, 0.83, 1)
+        readonly property color labelText: active ? selectedOnAccent : M3Tokens.color.m3onSurface
 
         signal clicked
 
-        Layout.preferredWidth: 288
-        Layout.preferredHeight: 180
+        Layout.preferredWidth: M3Tokens.dp(288)
+        Layout.preferredHeight: M3Tokens.dp(184)
         Layout.fillWidth: true
+        surfaceColor: active ? selectedAccent : M3Tokens.color.m3surfaceContainer
+        radius: cardMouse.pressed ? M3Tokens.shape.medium : M3Tokens.shape.largeIncreased
         scale: cardMouse.pressed ? 0.985 : 1
 
         Behavior on scale {
-            NumberAnimation {
-                duration: 120
-                easing.type: Easing.OutSine
+            M3.SpatialAnim {
+                speed: M3Motion.fast
             }
         }
 
-        Rectangle {
-            anchors.fill: parent
-            radius: 13
-            color: themeCard.outerFill
-            border.width: 0
-        }
-
-        Rectangle {
+        StyledText {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: 33
-            bottomLeftRadius: 13
-            bottomRightRadius: 13
-            color: "transparent"
-
-            Text {
-                anchors.centerIn: parent
-                text: themeCard.title
-                color: themeCard.labelText
-                font.family: Fonts.ui
-                font.pixelSize: 14
-                font.weight: Font.Medium
-            }
+            height: M3Tokens.dp(36)
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: themeCard.title
+            color: themeCard.labelText
+            font.family: Fonts.ui
+            font.pixelSize: M3Tokens.scaledSize(themeCard.active ? M3Tokens.type.emphasized.labelLarge.size : M3Tokens.type.baseline.labelLarge.size)
+            font.weight: themeCard.active ? M3Tokens.type.emphasized.labelLarge.weight : M3Tokens.type.baseline.labelLarge.weight
         }
 
         Rectangle {
@@ -166,70 +187,74 @@ NexusPageBase {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 10
-            anchors.bottomMargin: 37
-            radius: 8
+            anchors.leftMargin: M3Tokens.padding.medium
+            anchors.rightMargin: M3Tokens.padding.medium
+            anchors.topMargin: M3Tokens.padding.medium
+            anchors.bottomMargin: M3Tokens.dp(38)
+            radius: M3Tokens.innerRadius(M3Tokens.shape.largeIncreased, M3Tokens.padding.medium)
             color: themeCard.previewSurface
-            border.width: 0
 
             Rectangle {
-                x: 15
-                y: 12
-                width: 46
-                height: 46
+                x: M3Tokens.dp(14)
+                y: M3Tokens.dp(12)
+                width: M3Tokens.dp(44)
+                height: M3Tokens.dp(44)
                 radius: width / 2
                 color: themeCard.avatarFill
-                opacity: themeCard.darkPreview ? 0.9 : 0.92
             }
 
             Column {
-                x: 72
-                y: 16
-                spacing: 8
+                x: M3Tokens.dp(68)
+                y: M3Tokens.dp(16)
+                spacing: M3Tokens.spacing.small
 
                 Rectangle {
-                    width: Math.min(154, previewPane.width - 92)
-                    height: 18
-                    radius: 5
+                    width: Math.min(M3Tokens.dp(154), previewPane.width - M3Tokens.dp(88))
+                    height: M3Tokens.dp(16)
+                    radius: M3Tokens.shape.extraSmall
                     color: themeCard.placeholderFill
-                    opacity: themeCard.darkPreview ? 0.85 : 1
                 }
 
                 Rectangle {
-                    width: Math.min(124, previewPane.width - 118)
-                    height: 16
-                    radius: 5
+                    width: Math.min(M3Tokens.dp(120), previewPane.width - M3Tokens.dp(112))
+                    height: M3Tokens.dp(14)
+                    radius: M3Tokens.shape.extraSmall
                     color: themeCard.placeholderAltFill
-                    opacity: themeCard.darkPreview ? 0.95 : 1
                 }
             }
 
             MiniMaterialWaveLine {
-                x: 18
-                y: 66
-                width: previewPane.width - 36
-                height: 18
+                x: M3Tokens.dp(16)
+                y: M3Tokens.dp(64)
+                width: previewPane.width - M3Tokens.dp(32)
+                height: M3Tokens.dp(18)
                 waveColor: themeCard.waveFill
                 trackColor: themeCard.trackFill
                 trackOpacity: themeCard.darkPreview ? 0.42 : 0.54
                 wavePortion: 0.72
                 phaseDuration: 1600
-                flowing: themeCard.active
+                flowing: themeCard.active && root.presentationActive && !root.flickable.moving && !M3Motion.reducedMotion
                 endDotColor: themeCard.waveFill
             }
 
             PreviewSegmentGroup {
-                x: 13
-                y: previewPane.height - height - 8
-                width: previewPane.width - 26
-                height: 33
+                x: M3Tokens.dp(12)
+                y: previewPane.height - height - M3Tokens.dp(8)
+                width: previewPane.width - M3Tokens.dp(24)
+                height: M3Tokens.dp(32)
                 selected: themeCard.active
                 darkPreview: themeCard.darkPreview
                 selectedFill: themeCard.selectedAccent
                 checkColor: themeCard.selectedOnAccent
             }
+        }
+
+        M3.StateLayer {
+            id: cardState
+            anchors.fill: parent
+            color: themeCard.active ? themeCard.selectedOnAccent : M3Tokens.color.m3onSurface
+            hovered: cardMouse.containsMouse
+            pressed: cardMouse.pressed
         }
 
         MouseArea {
@@ -238,6 +263,9 @@ NexusPageBase {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => cardState.startRipple(mouse.x, mouse.y)
+            onReleased: cardState.finishRipple()
+            onCanceled: cardState.clearRipple()
             onClicked: themeCard.clicked()
         }
     }
@@ -246,612 +274,162 @@ NexusPageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: NexusStyle.padding.extraSmall / 2
+        spacing: M3Tokens.spacing.medium
 
-        // Cursor integration gate (Niri config setup).
-        NiriSetupPrompt {
-            Layout.fillWidth: true
-            title: I18n.tr("Cursor integration")
-            description: I18n.tr("Create or connect the Nyxuri cursor configuration.")
-            integrationState: NiriConfigService.state("cursor")
-            busy: NiriConfigService.busy && NiriConfigService.activeFeature === "cursor"
-            blocked: NiriConfigService.busy
-            error: NiriConfigService.error
-            onSetupRequested: NiriConfigService.setup("cursor")
-        }
-
-        // Theme mode preview pair — the page's visual anchor.
-        RowLayout {
-            Layout.topMargin: NexusStyle.padding.small
-            Layout.fillWidth: true
-            spacing: NexusStyle.padding.medium
-
-            ThemePreviewCard {
-                title: I18n.tr("Light")
-                mode: "light"
-                darkPreview: false
-                onClicked: ThemeService.setThemeMode("light")
-            }
-
-            ThemePreviewCard {
-                title: I18n.tr("Dark")
-                mode: "dark"
-                darkPreview: true
-                onClicked: ThemeService.setThemeMode("dark")
+        Connections {
+            target: SettingsSearch
+            function onSearchTargetChanged() {
+                root.syncTabFromSearch();
             }
         }
 
-        // Settings panel style
-        PreferenceHeader {
-            text: I18n.tr("Settings panel style")
+        Timer {
+            id: deferredThemeScanTimer
+            interval: 250
+            repeat: false
+            onTriggered: IconThemeService.ensureAvailableThemes()
         }
 
-        SettingsPanelStyleCard {
-            id: panelStyleCard
+        // Sub-tab switcher (M3E Connected ButtonGroup): Appearance | Templates
+        M3.ButtonGroup {
+            id: themeTabBar
 
-            Layout.fillWidth: true
-
-            SettingsSearchAnchor {
-                target: panelStyleCard
-                anchorId: "theme.section.settings-panel-style"
+            Layout.topMargin: M3Tokens.padding.extraSmall
+            Layout.alignment: Qt.AlignLeft
+            variant: "connected"
+            size: "s"
+            buttonVariant: "tonal"
+            selectionMode: "single"
+            selectionRequired: true
+            selectedIndex: root.activeTab === "templates" ? 1 : 0
+            model: root.tabOptions
+            onItemClicked: idx => {
+                const next = root.tabOptions[idx].value;
+                if (next !== "templates" && templatesTabLoader.item)
+                    templatesTabLoader.item.dismissAddForm();
+                root.activeTab = next;
             }
         }
 
-        // matugen color scheme
-        PreferenceHeader {
-            text: I18n.tr("Color scheme")
-        }
+        ColumnLayout {
+            id: appearanceTab
 
-        ConnectedRect {
-            id: schemeRow
-
-            first: true
-            last: true
+            visible: root.activeTab === "appearance"
             Layout.fillWidth: true
-            implicitHeight: schemeColumn.implicitHeight + NexusStyle.padding.medium * 2
+            spacing: M3Tokens.dp(2)
 
-            SettingsSearchAnchor {
-                target: schemeRow
-                anchorId: "theme.section.matugen-color-scheme"
-            }
-
-            ColumnLayout {
-                id: schemeColumn
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: NexusStyle.padding.largeIncreased
-                anchors.rightMargin: NexusStyle.padding.largeIncreased
-                spacing: NexusStyle.padding.extraSmall
-
-                StyledButtonGroup {
-                    Layout.alignment: Qt.AlignLeft
-                    model: PersonalizationConfig.matugenSchemes.slice(0, 5)
-                    currentValue: PersonalizationConfig.matugenScheme
-                    horizontalPadding: 24
-                    onValueSelected: value => ThemeService.setMatugenScheme(value)
-                }
-
-                StyledButtonGroup {
-                    Layout.alignment: Qt.AlignLeft
-                    model: PersonalizationConfig.matugenSchemes.slice(5, 9)
-                    currentValue: PersonalizationConfig.matugenScheme
-                    horizontalPadding: 24
-                    onValueSelected: value => ThemeService.setMatugenScheme(value)
+            // Cursor integration gate (compositors that support managed cursor config).
+            Loader {
+                Layout.fillWidth: true
+                active: root.cursorSetupNeeded
+                visible: active
+                sourceComponent: CompositorSetupPrompt {
+                    title: I18n.tr("Cursor integration")
+                    description: I18n.tr("Create or connect the Nyxuri cursor configuration.")
+                    compositorLabel: CompositorDriver.compositorLabel
+                    integrationState: CompositorDriver.configState("cursor")
+                    busy: CompositorDriver.configBusy && CompositorDriver.activeConfigFeature === "cursor"
+                    blocked: CompositorDriver.configBusy
+                    error: CompositorDriver.configFeatureError
+                    onSetupRequested: CompositorDriver.setupConfig("cursor")
                 }
             }
-        }
 
-        // Transparency and blur
-        PreferenceHeader {
-            text: I18n.tr("Transparency and blur")
-        }
+            // Theme mode preview pair — the page's visual anchor.
+            RowLayout {
+                Layout.topMargin: M3Tokens.padding.extraSmall
+                Layout.bottomMargin: M3Tokens.padding.small
+                Layout.fillWidth: true
+                spacing: M3Tokens.spacing.medium
 
-        NiriSetupPrompt {
-            Layout.fillWidth: true
-            title: I18n.tr("Background effects")
-            description: I18n.tr("Create or connect the Nyxuri X-Ray rules.")
-            integrationState: NiriConfigService.state("effects")
-            busy: NiriConfigService.busy && NiriConfigService.activeFeature === "effects"
-            blocked: NiriConfigService.busy
-            error: NiriConfigService.error
-            onSetupRequested: NiriConfigService.setup("effects")
-        }
-
-        PreferenceSlider {
-            id: opacitySlider
-
-            first: true
-            label: I18n.tr("Background opacity")
-            valueLabel: Math.round(PersonalizationConfig.shellBackgroundOpacity * 100) + " %"
-            value: PersonalizationConfig.shellBackgroundOpacity * 100
-            from: 0
-            to: 100
-            stepSize: 1
-            onMoved: value => PersonalizationConfig.setShellBackgroundOpacity(value / 100)
-
-            SettingsSearchAnchor {
-                target: opacitySlider
-                anchorId: "theme.section.transparency-and-blur"
-            }
-        }
-
-        PreferenceToggle {
-            text: I18n.tr("Background blur")
-            enabled: BlurService.available
-            checked: PersonalizationConfig.shellBlurEnabled
-            onToggled: PersonalizationConfig.setShellBlurEnabled(checked)
-        }
-
-        PreferenceToggle {
-            last: true
-            text: I18n.tr("Blur wallpaper only")
-            subtext: BlurService.niriIntegrationReady ? I18n.tr(
-                                                            "Turning this off also blurs windows and uses more resources") :
-                                                        I18n.tr("Configure Niri blur integration first")
-            enabled: BlurService.available && BlurService.niriIntegrationReady
-            checked: PersonalizationConfig.shellBlurXray
-            onToggled: PersonalizationConfig.setShellBlurXray(checked)
-        }
-
-        InlineStatusBanner {
-            Layout.fillWidth: true
-            visible: BlurService.lastError !== ""
-            tone: "error"
-            message: BlurService.lastError
-        }
-
-        // Super key appearance
-        PreferenceHeader {
-            text: I18n.tr("Super key appearance")
-        }
-
-        ConnectedRect {
-            id: superKeyRow
-
-            first: true
-            last: true
-            Layout.fillWidth: true
-            implicitHeight: superKeyFlow.implicitHeight + NexusStyle.padding.medium * 2
-
-            SettingsSearchAnchor {
-                target: superKeyRow
-                anchorId: "theme.section.super-key-appearance"
-            }
-
-            Flow {
-                id: superKeyFlow
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: NexusStyle.padding.largeIncreased
-                anchors.rightMargin: NexusStyle.padding.largeIncreased
-                spacing: NexusStyle.padding.small
-
-                Repeater {
-                    model: PersonalizationConfig.superKeyStyles
-
-                    delegate: RippleButton {
-                        id: superChoice
-
-                        required property var modelData
-
-                        implicitWidth: 84
-                        implicitHeight: 56
-                        buttonRadius: NexusStyle.rounding.small
-                        containerColor: PersonalizationConfig.superKeyStyle === modelData.value
-                                        ? Appearance.m3colors.m3secondaryContainer :
-                                          Appearance.m3colors.m3surfaceContainerHigh
-                        hoverStateLayerOpacity: 0.08
-                        pressedStateLayerOpacity: 0.12
-                        focusStateLayerOpacity: 0.12
-                        Accessible.name: modelData.label
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.checked: PersonalizationConfig.superKeyStyle === modelData.value
-                        onClicked: PersonalizationConfig.setValue("superKeyStyle", modelData.value)
-                        contentItem: Item {
-                            ShortcutKeycap {
-                                anchors.centerIn: parent
-                                keyText: "Super"
-                                superStyle: superChoice.modelData.value
-                            }
-                        }
-                        StyledToolTip {
-                            text: parent.modelData.label
-                            visible: parent.hovered
-                        }
-                    }
-                }
-            }
-        }
-
-        // Lock screen
-        PreferenceHeader {
-            text: I18n.tr("Lock screen")
-        }
-
-        PreferenceSelect {
-            id: lockStyleSelect
-
-            first: true
-            last: true
-            label: I18n.tr("Lock screen style")
-            model: PersonalizationConfig.lockScreenStyles
-            currentValue: PersonalizationConfig.lockScreenStyle
-            inputRegionService: PopupInputRegionService
-            onSelected: value => PersonalizationConfig.setLockScreenStyle(value)
-
-            SettingsSearchAnchor {
-                target: lockStyleSelect
-                anchorId: "theme.section.lock-screen"
-            }
-        }
-
-        // Cursor
-        PreferenceHeader {
-            text: I18n.tr("Cursor theme")
-        }
-
-        ConnectedRect {
-            id: cursorThemeRow
-
-            first: true
-            enabled: NiriConfigService.ready("cursor")
-            Layout.fillWidth: true
-            implicitHeight: cursorSelect.height + NexusStyle.padding.medium * 2
-
-            SettingsSearchAnchor {
-                target: cursorThemeRow
-                anchorId: "theme.section.cursor-theme"
-            }
-
-            CursorThemeSelect {
-                id: cursorSelect
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: NexusStyle.padding.largeIncreased
-                anchors.rightMargin: NexusStyle.padding.largeIncreased
-                height: 58
-                cursorThemes: ThemeService.availableCursorThemes
-                currentCursorTheme: PersonalizationConfig.cursorTheme
-                onAccepted: value => ThemeService.setCursorTheme(value)
-            }
-        }
-
-        InlineStatusBanner {
-            Layout.fillWidth: true
-            visible: ThemeService.cursorLastError !== ""
-            tone: "error"
-            message: ThemeService.cursorLastError
-        }
-
-        PreferenceSlider {
-            enabled: NiriConfigService.ready("cursor")
-            label: I18n.tr("Cursor size")
-            valueLabel: Math.round(PersonalizationConfig.cursorSize) + " " + I18n.tr("pixels")
-            value: PersonalizationConfig.cursorSize
-            from: 12
-            to: 128
-            stepSize: 1
-            onMoved: value => ThemeService.setCursorSize(Math.round(value))
-        }
-
-        PreferenceToggle {
-            enabled: NiriConfigService.ready("cursor")
-            text: I18n.tr("Hide while typing")
-            checked: PersonalizationConfig.cursorHideWhenTyping
-            onToggled: ThemeService.setCursorHideWhenTyping(checked)
-        }
-
-        PreferenceSlider {
-            last: true
-            enabled: NiriConfigService.ready("cursor")
-            label: I18n.tr("Hide after timeout")
-            valueLabel: PersonalizationConfig.cursorHideAfterInactiveMs === 0 ? I18n.tr("Off") : Math.round(
-                                                                                    PersonalizationConfig.cursorHideAfterInactiveMs)
-                                                                                + " " + I18n.tr(
-                                                                                    "milliseconds")
-            value: PersonalizationConfig.cursorHideAfterInactiveMs
-            from: 0
-            to: 5000
-            stepSize: 100
-            onMoved: value => ThemeService.setCursorHideAfterInactiveMs(Math.round(value))
-        }
-
-        // Icon theme
-        PreferenceHeader {
-            text: I18n.tr("Icon theme")
-        }
-
-        PreferenceSelect {
-            id: iconThemeSelect
-
-            first: true
-            last: true
-            label: I18n.tr("Icon theme")
-            model: ThemeService.availableIconThemes
-            currentValue: PersonalizationConfig.iconTheme
-            inputRegionService: PopupInputRegionService
-            onSelected: value => ThemeService.setIconTheme(value)
-
-            SettingsSearchAnchor {
-                target: iconThemeSelect
-                anchorId: "theme.section.icon-theme"
-            }
-        }
-
-        // Fonts
-        PreferenceHeader {
-            text: I18n.tr("Fonts")
-        }
-
-        PreferenceSelect {
-            id: uiFontSelect
-
-            first: true
-            label: I18n.tr("UI font")
-            subtext: I18n.tr("Regular headings, body text, and controls")
-            model: FontService.fontOptions
-            currentValue: PersonalizationConfig.uiFontFamily
-            inputRegionService: PopupInputRegionService
-            onSelected: value => PersonalizationConfig.setFontFamily("ui", value)
-
-            SettingsSearchAnchor {
-                target: uiFontSelect
-                anchorId: "theme.section.fonts"
-            }
-        }
-
-        PreferenceSelect {
-            label: I18n.tr("Monospace font")
-            subtext: I18n.tr("Commands, paths, and technical information")
-            model: FontService.fontOptions
-            currentValue: PersonalizationConfig.monoFontFamily
-            inputRegionService: PopupInputRegionService
-            onSelected: value => PersonalizationConfig.setFontFamily("mono", value)
-        }
-
-        PreferenceSelect {
-            label: I18n.tr("Numeric font")
-            subtext: I18n.tr("Time, percentages, and system values")
-            model: FontService.fontOptions
-            currentValue: PersonalizationConfig.numericFontFamily
-            inputRegionService: PopupInputRegionService
-            onSelected: value => PersonalizationConfig.setFontFamily("numeric", value)
-        }
-
-        PreferenceSelect {
-            last: true
-            label: I18n.tr("Expressive font")
-            subtext: I18n.tr("Expressive visual components such as weather")
-            model: FontService.fontOptions
-            currentValue: PersonalizationConfig.expressiveFontFamily
-            inputRegionService: PopupInputRegionService
-            onSelected: value => PersonalizationConfig.setFontFamily("expressive", value)
-        }
-
-        // Matugen template generation
-        PreferenceHeader {
-            text: I18n.tr("Matugen template generation")
-        }
-
-        InlineStatusBanner {
-            Layout.fillWidth: true
-            visible: TemplateService.error !== ""
-            tone: "error"
-            message: TemplateService.error
-        }
-
-        InlineStatusBanner {
-            Layout.fillWidth: true
-            visible: !templateAddWindow.visible && TemplateService.operationError !== ""
-            tone: "error"
-            message: TemplateService.operationError
-        }
-
-        InlineStatusBanner {
-            Layout.fillWidth: true
-            visible: ThemeService.generationError !== "" || TemplateService.mirrorError !== ""
-            tone: "error"
-            message: ThemeService.generationError !== "" ? I18n.tr("Failed to generate Matugen colors") :
-                                                           I18n.tr("Failed to write the Noctalia palette mirror")
-            StyledToolTip {
-                extraVisibleCondition: errorHover.hovered
-                text: ThemeService.generationError || TemplateService.mirrorError
-            }
-            HoverHandler {
-                id: errorHover
-            }
-        }
-
-        ConnectedRect {
-            id: templateCard
-
-            first: true
-            last: true
-            Layout.fillWidth: true
-            implicitHeight: templateColumn.implicitHeight + NexusStyle.padding.medium * 2
-
-            SettingsSearchAnchor {
-                target: templateCard
-                anchorId: "theme.section.matugen-template-generation"
-            }
-
-            ColumnLayout {
-                id: templateColumn
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: NexusStyle.padding.largeIncreased
-                anchors.rightMargin: NexusStyle.padding.largeIncreased
-                spacing: NexusStyle.padding.small
-
-                Item {
-                    Layout.fillWidth: true
-                    implicitHeight: templateActions.implicitHeight
-
-                    InlineBusyIndicator {
-                        anchors.right: templateActions.left
-                        anchors.rightMargin: NexusStyle.padding.extraSmall
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: implicitWidth
-                        height: implicitHeight
-                        busy: ThemeService.generating && ThemeService.generationTemplateId === ""
-                    }
-
-                    RowLayout {
-                        id: templateActions
-
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        IconButton {
-                            iconName: "refresh"
-                            tooltipText: I18n.tr("Refresh templates")
-                            onClicked: TemplateService.refresh()
-                        }
-
-                        ActionButton {
-                            text: I18n.tr("Add")
-                            iconName: "add"
-                            enabled: !TemplateService.busy && PersonalizationConfig.ready
-                            onClicked: templateAddWindow.showWindow()
-                        }
-                    }
+                ThemePreviewCard {
+                    title: I18n.tr("Light")
+                    mode: "light"
+                    darkPreview: false
+                    onClicked: ThemeService.setThemeMode("light")
                 }
 
-                Repeater {
-                    model: TemplateService.templates
-
-                    SettingsRow {
-                        id: templateRow
-
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        iconName: modelData.valid ? modelData.icon : "error"
-                        title: modelData.title
-                        supportingText: !modelData.valid ? modelData.error : modelData.origin === "user" ? I18n.tr("User templates") :
-                                                                                                           ""
-
-                        trailing: Item {
-                            implicitWidth: templateRowActions.implicitWidth
-                            implicitHeight: templateRowActions.implicitHeight
-
-                            InlineBusyIndicator {
-                                anchors.right: templateRowActions.left
-                                anchors.rightMargin: NexusStyle.padding.extraSmall
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: implicitWidth
-                                height: implicitHeight
-                                busy: templateRow.modelData.valid && ThemeService.generating
-                                      && ThemeService.generationTemplateId === templateRow.modelData.id
-                            }
-
-                            RowLayout {
-                                id: templateRowActions
-
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-
-                                Item {
-                                    visible: templateRow.modelData.hasPostHook
-                                    implicitWidth: NexusStyle.icon.large
-                                    implicitHeight: NexusStyle.icon.large
-                                    Accessible.role: Accessible.StaticText
-                                    Accessible.name: I18n.tr("Run after each generation: %1").arg(
-                                                         templateRow.modelData.postHook)
-
-                                    MaterialSymbol {
-                                        anchors.centerIn: parent
-                                        text: "terminal"
-                                        iconSize: NexusStyle.icon.medium
-                                        color: Appearance.m3colors.m3onSurfaceVariant
-                                    }
-                                    HoverHandler {
-                                        id: hookHover
-                                    }
-                                    StyledToolTip {
-                                        extraVisibleCondition: hookHover.hovered
-                                        text: I18n.tr("Run after each generation:\n%1").arg(
-                                                  templateRow.modelData.postHook)
-                                    }
-                                }
-
-                                IconButton {
-                                    visible: templateRow.modelData.origin === "user"
-                                    iconName: "folder_open"
-                                    tooltipText: I18n.tr("Open template location") + "\n"
-                                                 + templateRow.modelData.inputPath + "\n" + I18n.tr(
-                                                     "Output: %1").arg(templateRow.modelData.outputPath)
-                                    onClicked: TemplateService.openLocation(templateRow.modelData)
-                                }
-
-                                IconButton {
-                                    visible: templateRow.modelData.origin === "user"
-                                    iconName: "delete"
-                                    tooltipText: I18n.tr("Delete template")
-                                    enabled: !TemplateService.busy && !ThemeService.generating
-                                             && PersonalizationConfig.ready
-                                    onClicked: root.requestTemplateDeletion(templateRow.modelData)
-                                }
-
-                                StyledSwitch {
-                                    enabled: templateRow.modelData.valid && !ThemeService.generating &&
-                                             !TemplateService.busy && PersonalizationConfig.ready
-                                    checked: templateRow.modelData.valid
-                                             && PersonalizationConfig.isMatugenTemplateEnabled(
-                                                 templateRow.modelData.id)
-                                    Accessible.name: I18n.tr("Enable the %1 Matugen template").arg(
-                                                         templateRow.modelData.title)
-                                    onToggled: ThemeService.setMatugenTemplateEnabled(templateRow.modelData.id,
-                                                                                      checked)
-                                }
-                            }
-                        }
-                    }
+                ThemePreviewCard {
+                    title: I18n.tr("Dark")
+                    mode: "dark"
+                    darkPreview: true
+                    onClicked: ThemeService.setThemeMode("dark")
                 }
             }
+
+            InlineStatusBanner {
+                Layout.fillWidth: true
+                visible: UiPreferences.systemThemeLastError !== ""
+                tone: "error"
+                message: I18n.tr("Unable to sync the system color scheme")
+                PopupToolTip {
+                    extraVisibleCondition: systemThemeErrorHover.hovered
+                    text: UiPreferences.systemThemeLastError
+                }
+                HoverHandler {
+                    id: systemThemeErrorHover
+                }
+            }
+
+            ThemeColorSchemeSection {}
+
+            ThemeMotionSection {}
+
+            ThemeTransparencySection {}
+
+            ThemeSurfacesSection {}
+
+            ThemeSystemAppearanceSection {}
+
+            ThemeFontsSection {}
         }
 
-        // Non-visual children live inside the content column (NexusPageBase
-        // takes a single Item; children on the page root are a type error
-        // that kills the whole page — 2026-10-25 lesson).
-        MatugenTemplateAddWindow {
-            id: templateAddWindow
+        // Templates sub-tab (lazy-loaded so opening Appearance skips TemplateGridSection).
+        SettingsSearchAnchor {
+            target: templatesTabLoader
+            anchorId: "theme.section.matugen-template-generation"
+        }
 
-            parentModal: root.parentModal
+        Loader {
+            id: templatesTabLoader
+
+            active: root.activeTab === "templates"
+            visible: active
+            Layout.fillWidth: true
+            sourceComponent: ThemeTemplatesTab {
+                parentModal: root.parentModal
+                onDeleteRequested: template => root.requestTemplateDeletion(template)
+            }
         }
 
         MaterialDialog {
             id: templateDialog
 
             anchors.centerIn: Overlay.overlay
-            width: Math.min(480, root.width - 32)
-            dialogTitle: root.pendingDeleteTemplate ? I18n.tr("Delete “%1”?").arg(
-                                                          root.pendingDeleteTemplate.title) : ""
+            width: Math.min(M3Tokens.dp(480), root.width - M3Tokens.padding.extraLargeIncreased)
+            dialogTitle: root.pendingDeleteTemplate ? I18n.tr("Delete “%1”?").arg(root.pendingDeleteTemplate.title) : ""
             messageText: I18n.tr("Delete the template and its registration. Keep generated output files.")
             onClosed: root.pendingDeleteTemplate = null
             actionsComponent: Component {
                 RowLayout {
+                    spacing: M3Tokens.spacing.small
+
                     Item {
                         Layout.fillWidth: true
                     }
 
-                    ActionButton {
+                    M3.Button {
+                        size: "s"
+                        variant: "text"
                         text: I18n.tr("Cancel")
                         onClicked: templateDialog.close()
                     }
 
-                    ActionButton {
+                    M3.Button {
+                        size: "s"
+                        variant: "filled"
                         text: I18n.tr("Delete")
-                        enabled: !TemplateService.busy && !ThemeService.generating
-                                 && PersonalizationConfig.ready
+                        enabled: !TemplateService.busy && PersonalizationConfig.ready
                         onClicked: {
                             if (root.pendingDeleteTemplate)
                                 TemplateService.remove(root.pendingDeleteTemplate.id);

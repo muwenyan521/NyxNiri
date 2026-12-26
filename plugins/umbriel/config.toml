@@ -1,0 +1,22 @@
+# Nyxuri Umbriel Compositor Configuration
+# Pure include topology: base -> visual -> behavior -> dynamic -> hardware -> user sovereignty.
+# Keep this file free of settings keys so later includes (monitor.toml, __custom__.toml) always win.
+
+[include]
+files = [
+    "session.toml",
+    "appearance.toml",
+    "effects.toml",
+    "animation.toml",
+    "input.toml",
+    "rules.toml",
+    "binds.toml",
+]
+
+[include.optional]
+files = [
+    "colors.toml",
+    "eyecare.toml",
+    "monitor.toml",
+    "__custom__.toml",
+]

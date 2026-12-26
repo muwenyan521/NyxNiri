@@ -29,13 +29,11 @@ DEFAULT_BINDINGS = (
     ('Mod+Slash', 'shortcut-map', 'toggle'),
     ('Mod+BackSpace', 'power-menu', 'toggle'),
     ('Mod+Shift+Space', 'spotlight', 'web'),
-    ('Mod+Alt+V', 'spotlight', 'openMode', 'clipboard'),
+    ('Mod+Alt+V', 'clipboard', 'toggle'),
     ('Mod+Alt+W', 'spotlight', 'openMode', 'wallpapers'),
     ('Mod+N', 'sidebar', 'toggle', 'dashboard'),
     ('Mod+A', 'sidebar', 'toggle', 'quicksettings'),
     ('Mod+Ctrl+Comma', 'control-center', 'toggle', 'general'),
-    ('Mod+Shift+W', 'keystone', 'hub'),
-    ('Mod+Shift+T', 'keystone', 'tools'),
     ('Alt+Shift+L', 'lock', 'open'),
 )
 
@@ -225,24 +223,7 @@ def safe_target(path, missing=False):
 
 
 def _managed(main):
-    """Resolve the managed fragment directory, migrating the legacy clavis/ name once."""
-    modern = main.parent / 'nyxuri'
-    legacy = main.parent / 'clavis'
-    if legacy.is_dir():
-        modern.mkdir(exist_ok=True)
-        for fragment in legacy.iterdir():
-            if fragment.is_file():
-                fragment.replace(modern / fragment.name)
-        try:
-            legacy.rmdir()
-        except OSError:
-            pass
-        if main.is_file():
-            text = read_text(main)
-            updated = re.sub(r'(include\s+"?)clavis/', r'\1nyxuri/', text)
-            if updated != text:
-                replace_file(main, updated)
-    return modern
+    return main.parent / 'nyxuri'
 
 
 def replace_file(path, text):
@@ -295,14 +276,26 @@ def initial(feature, request):
     return header + render(node)
 
 
-_xkb = ctypes.CDLL('libxkbcommon.so.0')
-_xkb.xkb_keysym_from_name.argtypes = [ctypes.c_char_p, ctypes.c_int]
-_xkb.xkb_keysym_from_name.restype = ctypes.c_uint32
-_xkb.xkb_keysym_to_lower.argtypes = [ctypes.c_uint32]
-_xkb.xkb_keysym_to_lower.restype = ctypes.c_uint32
+_xkb = None
+
+
+def xkb_library():
+    global _xkb
+    if _xkb is None:
+        try:
+            library = ctypes.CDLL('libxkbcommon.so.0')
+        except OSError as error:
+            raise ValueError('libxkbcommon is unavailable: ' + str(error))
+        library.xkb_keysym_from_name.argtypes = [ctypes.c_char_p, ctypes.c_int]
+        library.xkb_keysym_from_name.restype = ctypes.c_uint32
+        library.xkb_keysym_to_lower.argtypes = [ctypes.c_uint32]
+        library.xkb_keysym_to_lower.restype = ctypes.c_uint32
+        _xkb = library
+    return _xkb
 
 
 def key_identity(key, mod='Super'):
+    xkb = xkb_library()
     parts = key.split('+')
     aliases = {'control': 'Ctrl', 'ctrl': 'Ctrl', 'win': 'Super', 'super': 'Super', 'shift': 'Shift', 'alt': 'Alt', 'mod5': 'ISO_Level3_Shift', 'iso_level3_shift': 'ISO_Level3_Shift', 'iso_level5_shift': 'ISO_Level5_Shift', 'mod': mod}
     modifiers = set()
@@ -313,25 +306,17 @@ def key_identity(key, mod='Super'):
     mouse = {name.lower(): name for name in ('MouseLeft', 'MouseMiddle', 'MouseRight', 'MouseBack', 'MouseForward')}
     if parts[-1].lower() in mouse:
         return '+'.join(sorted(modifiers)) + ':' + mouse[parts[-1].lower()]
-    sym = _xkb.xkb_keysym_from_name(parts[-1].encode(), 1)
+    sym = xkb.xkb_keysym_from_name(parts[-1].encode(), 1)
     if parts[-1].lower() == 'xf86screensaver':
-        sym = _xkb.xkb_keysym_from_name(parts[-1].encode(), 0) or _xkb.xkb_keysym_from_name(b'XF86ScreenSaver', 0)
+        sym = xkb.xkb_keysym_from_name(parts[-1].encode(), 0) or xkb.xkb_keysym_from_name(b'XF86ScreenSaver', 0)
     if not sym:
         raise ValueError('Unknown XKB key name: ' + parts[-1])
-    return '+'.join(sorted(modifiers)) + ':' + str(_xkb.xkb_keysym_to_lower(sym))
+    return '+'.join(sorted(modifiers)) + ':' + str(xkb.xkb_keysym_to_lower(sym))
 
 
 def action_identity(action):
     action = copy.deepcopy(action)
     action.props = dict(sorted(action.props.items()))
-    if action.name == 'spawn' and action.args[:3] == ['key', 'ipc', 'call']:
-        entries = json.loads((Path(__file__).parent / 'niri-actions.json').read_text())
-        if any(e.get('target') == action.args[3] and e.get('method') == action.args[4] for e in entries) if len(action.args) >= 5 else False:
-            action.args = ['nyxuri-shell', '--ipc'] + action.args[3:]
-    if (action.name == 'spawn' and len(action.args) >= 7
-            and action.args[:5] == ['qs', '-c', 'clavis', 'ipc', 'call']
-            and action.args[5] in ('sidebar', 'spotlight', 'control-center', 'keystone', 'lock', 'power-menu', 'shortcut-map', 'wallpaper')):
-        action.args = ['nyxuri-shell', '--ipc'] + action.args[5:]
     if (action.name == 'spawn' and len(action.args) == 5
             and action.args[:3] == ['nyxuri-shell', '--ipc', 'sidebar']
             and action.args[3] in ('open', 'close', 'toggle')):
@@ -503,6 +488,7 @@ def status(request):
     try:
         graph = Graph(main, repair={path_key(managed_dir / (f + ".kdl")) for f in FRAGMENTS}, tolerant=True)
         state['files'] = sorted(set([str(p) for p in graph.files] + [str(p) for p in graph.logical_paths] + [str(managed_dir / (f + '.kdl')) for f in FRAGMENTS] + [str(main)]))
+        state['watchFiles'] = sorted({str(p) for p, content in graph.files.items() if content is not None})
         if graph.error:
             raise graph.error
         state['revision'] = graph.revision()
@@ -533,6 +519,8 @@ def status(request):
             keymap_path = Path(state['keymap']['file']).expanduser()
             if keymap_path.is_absolute():
                 state['files'].append(str(keymap_path))
+                if keymap_path.exists():
+                    state['watchFiles'] = sorted(set(state['watchFiles'] + [str(keymap_path)]))
         transparent = False
         backdrop = False
         for _, node in graph.ordered:
@@ -617,12 +605,13 @@ def edit_bindings(graph, path, request):
         if name not in ('hotkey-overlay-title', 'repeat', 'allow-when-locked', 'cooldown-ms', 'allow-inhibiting'):
             raise ValueError('Unsupported binding option: ' + name)
         node.props[name] = value
-    for name in request.get('unset', []):
+    unset = request.get('unset', [])
+    if not isinstance(unset, list) or any(not isinstance(name, str) for name in unset):
+        raise ValueError('unset must be a list of option names')
+    for name in unset:
         node.props.pop(name, None)
     if 'allow-when-locked' in node.props and actions[0].name not in ('spawn', 'spawn-sh'):
         raise ValueError('Remove allow-when-locked before switching to a non-spawn action')
-    for name in request.get('unset', []):
-        node.props.pop(name, None)
     value = render(node)
     if selected and selected['managed']:
         return text[:selected['start']] + value + text[selected['end']:]
@@ -669,11 +658,10 @@ def mutate(request):
     if feature not in FRAGMENTS:
         raise ValueError('Unknown managed fragment')
     main = main_path(request)
-    path = _managed(main) / (feature + '.kdl')
     safe_target(main)
-    safe_target(path, missing=request['operation'] == 'setup')
     with configuration_lock(main, nonblocking=feature == 'outputs' and request['operation'] != 'setup'):
         safe_target(main)
+        path = _managed(main) / (feature + '.kdl')
         safe_target(path, missing=request['operation'] == 'setup')
         graph = Graph(main, repair=path_key(path))
         if request.get('revision') and request['revision'] != graph.revision():
@@ -774,31 +762,11 @@ def run(request):
     return mutate(request)
 
 
-def legacy(args):
-    kind, *values = args
-    if kind == '--effects':
-        mode, main, fragment, xray, *command = values
-        if xray not in ('true', 'false'):
-            raise ValueError('Invalid X-Ray value')
-        request = dict(operation={'write': 'update', 'configure': 'setup'}[mode], feature='effects', main=main, xray=xray == 'true', niri=command[0] if command else 'niri')
-    elif kind == '--cursor':
-        fragment, main, theme, size, typing, hide, *rest = values
-        if typing not in ('true', 'false'):
-            raise ValueError('Invalid hide-when-typing value')
-        request = dict(operation='setup' if len(rest) > 1 and rest[1] == 'configure' else 'update', feature='cursor', main=main, theme=theme, size=int(size), hideTyping=typing == 'true', hideAfter=int(hide), niri=rest[0] if rest else 'niri')
-    else:
-        mode, main, fragment, *rest = values
-        if mode != 'configure':
-            raise ValueError('Expected configure')
-        request = dict(operation='setup', feature=Path(fragment).stem, main=main, niri=rest[0] if rest else 'niri')
-    if Path(fragment).absolute() != _managed(main_path(request)) / (request['feature'] + '.kdl'):
-        raise ValueError('Only the corresponding nyxuri fragment can be written')
-    return request
-
-
 if __name__ == '__main__':
     try:
-        request = legacy(sys.argv[1:]) if len(sys.argv) > 1 and sys.argv[1].startswith('--') else json.loads(sys.argv[1]) if len(sys.argv) > 1 else json.load(sys.stdin)
+        if len(sys.argv) > 1 and sys.argv[1].startswith('--'):
+            raise ValueError('JSON request required')
+        request = json.loads(sys.argv[1]) if len(sys.argv) > 1 else json.load(sys.stdin)
         print(json.dumps(run(request), ensure_ascii=False))
     except Exception as error:
         print(json.dumps(dict(schemaVersion=1, error=str(error))), flush=True)

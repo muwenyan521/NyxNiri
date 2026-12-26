@@ -5,6 +5,7 @@ import qs.commons
 import qs.services
 import qs.ui
 import qs.commons.i18n
+import qs.ui.m3 as M3
 
 Rectangle {
     id: root
@@ -72,10 +73,8 @@ Rectangle {
         visible: opacity > 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Appearance.animation.standardExtraLarge.duration
-                easing.type: Appearance.animation.standardExtraLarge.type
-                easing.bezierCurve: Appearance.animation.standardExtraLarge.bezierCurve
+            M3.EffectsAnim {
+                speed: M3Motion.slow
             }
         }
     }
@@ -87,9 +86,11 @@ Rectangle {
         Text {
             anchors.centerIn: parent
             text: "music_note"
+            renderType: Fonts.renderType === Text.CurveRendering ? Text.CurveRendering : Text.NativeRendering
+            font.hintingPreference: Font.PreferNoHinting
             color: Appearance.colors.colOnSurfaceVariant
             font.family: Fonts.materialSymbolsRounded
-            font.pixelSize: 48
+            font.pixelSize: NexusStyle.icon.extraLarge
             opacity: 0.2
         }
     }
@@ -107,10 +108,12 @@ Rectangle {
             Layout.topMargin: root.compact ? 0 : Metrics.spacingM
             Layout.bottomMargin: root.compact ? Metrics.spacingS : Metrics.spacingM
             visible: !root.compact
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             text: I18n.tr("Now playing")
             color: Appearance.colors.colOnSurfaceVariant
             font.family: Fonts.numeric
-            font.pixelSize: 17
+            font.pixelSize: NexusStyle.font.bodyLarge
             font.weight: 500
             elide: Text.ElideRight
         }
@@ -118,9 +121,11 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             text: root.artist
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             color: Appearance.colors.colPrimary
             font.family: Fonts.numeric
-            font.pixelSize: 24
+            font.pixelSize: NexusStyle.font.headlineSmall
             font.weight: 600
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
@@ -129,9 +134,11 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             text: root.title
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             color: Appearance.colors.colOnSurface
             font.family: Fonts.numeric
-            font.pixelSize: 20
+            font.pixelSize: NexusStyle.font.titleLarge
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
         }
@@ -170,13 +177,13 @@ Rectangle {
                 morphPressWidth: Metrics.lockOuterPadding * 2
                 morphPlayingRadius: Appearance.rounding.normal
                 morphPressRadius: Appearance.rounding.normal
-                spatialAnimationDuration: Appearance.animation.expressiveFastSpatial.duration
-                spatialCurve: Appearance.animation.expressiveFastSpatial.bezierCurve
-                colorAnimationDuration: Appearance.animation.standard.duration
-                colorCurve: Appearance.animation.standard.bezierCurve
-                iconSwapHalfDuration: Appearance.animation.standardSmall.duration
-                iconOutCurve: Appearance.animation.standardAccel.bezierCurve
-                iconInCurve: Appearance.animation.standardDecel.bezierCurve
+                spatialAnimationDuration: M3Motion.spatialSpec(M3Motion.fast).duration
+                spatialCurve: M3Motion.spatialSpec(M3Motion.fast).bezierCurve
+                colorAnimationDuration: M3Motion.effectsSpec(M3Motion.slow).duration
+                colorCurve: M3Motion.effectsSpec(M3Motion.slow).bezierCurve
+                iconSwapHalfDuration: M3Motion.effectsSpec(M3Motion.normal).duration
+                iconOutCurve: M3Motion.exitSpatial.bezierCurve
+                iconInCurve: M3Motion.effectsSpec(M3Motion.normal).bezierCurve
                 onClicked: {
                     if (root.player)
                         root.player.togglePlaying();
@@ -224,22 +231,18 @@ Rectangle {
         implicitWidth: baseWidth
         implicitHeight: baseHeight
         color: active ? Appearance.colors[`col${colour}`] : Appearance.colors[`col${colour}Container`]
-        radius: active || controlState.pressed ? Appearance.rounding.normal : Math.min(implicitWidth,
-                                                                                       implicitHeight) / 2
+        radius: active || controlState.pressed ? Appearance.rounding.normal : Math.min(implicitWidth, implicitHeight) / 2
         opacity: canUse ? 1 : 0.45
 
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            color: control.active ? Appearance.colors[`colOn${control.colour}`] : Appearance.colors[`colOn${control.colour
-                                                                                                    }Container`]
+            color: control.active ? Appearance.colors[`colOn${control.colour}`] : Appearance.colors[`colOn${control.colour}Container`]
             opacity: controlState.pressed ? 0.2 : controlState.containsMouse ? 0.12 : 0
 
             Behavior on opacity {
-                NumberAnimation {
-                    duration: Appearance.animation.expressiveEffects.duration
-                    easing.type: Appearance.animation.expressiveEffects.type
-                    easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
+                M3.EffectsAnim {
+                    speed: M3Motion.fast
                 }
             }
         }
@@ -247,14 +250,15 @@ Rectangle {
         Text {
             id: controlIcon
 
+            renderType: Fonts.renderType === Text.CurveRendering ? Text.CurveRendering : Text.NativeRendering
+            font.hintingPreference: Font.PreferNoHinting
             width: control.iconBoxSize
             height: control.iconBoxSize
             anchors.centerIn: parent
             text: control.icon
-            color: control.active ? Appearance.colors[`colOn${control.colour}`] : Appearance.colors[`colOn${control.colour
-                                                                                                    }Container`]
+            color: control.active ? Appearance.colors[`colOn${control.colour}`] : Appearance.colors[`colOn${control.colour}Container`]
             font.family: Fonts.materialSymbolsRounded
-            font.pixelSize: 29
+            font.pixelSize: NexusStyle.icon.large
             font.weight: 500
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -271,26 +275,20 @@ Rectangle {
         }
 
         Behavior on Layout.preferredWidth {
-            NumberAnimation {
-                duration: Appearance.animation.expressiveFastSpatial.duration
-                easing.type: Appearance.animation.expressiveFastSpatial.type
-                easing.bezierCurve: Appearance.animation.expressiveFastSpatial.bezierCurve
+            M3.SpatialAnim {
+                speed: M3Motion.fast
             }
         }
 
         Behavior on radius {
-            NumberAnimation {
-                duration: Appearance.animation.expressiveFastSpatial.duration
-                easing.type: Appearance.animation.expressiveFastSpatial.type
-                easing.bezierCurve: Appearance.animation.expressiveFastSpatial.bezierCurve
+            M3.SpatialAnim {
+                speed: M3Motion.fast
             }
         }
 
         Behavior on color {
-            ColorAnimation {
-                duration: Appearance.animation.standard.duration
-                easing.type: Appearance.animation.standard.type
-                easing.bezierCurve: Appearance.animation.standard.bezierCurve
+            M3.ColorAnim {
+                speed: M3Motion.normal
             }
         }
     }

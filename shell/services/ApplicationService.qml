@@ -2,17 +2,27 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.services
-import qs.app
 import qs.commons.i18n
 
 Singleton {
     id: root
 
     property var applications: []
+    property string _scopeSupport: "unknown"
+    property var _appIndex: ({
+            applications: null,
+            byId: new Map(),
+            byCommand: null
+        })
+    property var _iconCache: ({
+            revision: -1,
+            values: new Map()
+        })
     readonly property string settingsIconName: {
         // Re-evaluate availability after Qt has applied the selected theme.
-        const revision = ThemeService.iconThemeRevision;
+        const revision = IconThemeService.iconThemeRevision;
         for (const name of ["preferences-system", "preferences-desktop"]) {
             if (Quickshell.hasThemeIcon(name))
                 return name;
@@ -20,53 +30,58 @@ Singleton {
         return "";
     }
     readonly property var settingsApplication: ({
-                                                    id: "org.nyxuri.Settings",
-                                                    name: I18n.tr("Settings", "ControlCenterWindow"),
-                                                    genericName: "Nyxuri",
-                                                    keywords: ["Nyxuri", "settings", "preferences",
-                                                        "control center"],
-                                                    symbol: root.settingsIconName ? "" : "settings",
-                                                    icon: root.settingsIconName
-                                                })
+            id: "org.nyxuri.Settings",
+            name: I18n.tr("Settings", "ControlCenterWindow"),
+            genericName: "Nyxuri",
+            keywords: ["Nyxuri", "settings", "preferences", "control center"],
+            symbol: root.settingsIconName ? "" : "settings",
+            icon: root.settingsIconName
+        })
     readonly property var spaceApplication: ({
-                                                 id: "org.nyxuri.Space",
-                                                 name: I18n.tr("Space"),
-                                                 genericName: I18n.tr("Drag to Dock to add a blank space"),
-                                                 keywords: ["space", "spacer", "blank", "dock"],
-                                                 symbol: "check_box_outline_blank",
-                                                 icon: "",
-                                                 dragOnly: true
-                                             })
+            id: "org.nyxuri.Space",
+            name: I18n.tr("Space"),
+            genericName: I18n.tr("Drag to Dock to add a blank space"),
+            keywords: ["space", "spacer", "blank", "dock"],
+            symbol: "check_box_outline_blank",
+            icon: "",
+            dragOnly: true
+        })
     readonly property var smallSpaceApplication: ({
-                                                      id: "org.nyxuri.SmallSpace",
-                                                      name: I18n.tr("Small Space"),
-                                                      genericName: I18n.tr(
-                                                                       "Drag to Dock to add a blank space"),
-                                                      keywords: ["space", "spacer", "blank", "dock", "small",
-                                                          "narrow"],
-                                                      symbol: "check_box_outline_blank",
-                                                      icon: "",
-                                                      dragOnly: true
-                                                  })
+            id: "org.nyxuri.SmallSpace",
+            name: I18n.tr("Small Space"),
+            genericName: I18n.tr("Drag to Dock to add a blank space"),
+            keywords: ["space", "spacer", "blank", "dock", "small", "narrow"],
+            symbol: "check_box_outline_blank",
+            icon: "",
+            dragOnly: true
+        })
     // Internal shell entries belong in the launcher, not in default-app or
     // autostart pickers that require an installed desktop application.
-    readonly property var launcherApplications: applications.concat([settingsApplication, spaceApplication,
-                                                                     smallSpaceApplication])
+    readonly property var launcherApplications: applications.concat([settingsApplication, spaceApplication, smallSpaceApplication])
 
     function launchCommand(command, workingDirectory) {
         const argv = Array.from(command || []);
         if (argv.length === 0 || !String(argv[0]).trim())
             return false;
 
-        // Enter the scope before executing the app, so even its earliest
-        // children cannot inherit the shell service's control group.
-        // Scope mode preserves the caller's environment and working directory.
-        const scopedCommand = ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice",
-                               "--expand-environment=no"];
-        if (workingDirectory)
-            scopedCommand.push("--working-directory=" + String(workingDirectory));
-        ActionGateway.execute(scopedCommand.concat(["--"], argv), "app-service:launch");
-        return true;
+        if (root._scopeSupport === "available") {
+            const scopedCommand = ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "--expand-environment=no"];
+            if (workingDirectory)
+                scopedCommand.push("--working-directory=" + String(workingDirectory));
+            return ActionGateway.execute(scopedCommand.concat(["--"], argv), "app-service:launch");
+        }
+        if (root._scopeSupport === "unknown")
+            root.probeScope();
+        if (workingDirectory && String(workingDirectory).length > 0)
+            return ActionGateway.execute(["env", "-C", String(workingDirectory), "--"].concat(argv), "app-service:launch");
+        return ActionGateway.execute(argv, "app-service:launch");
+    }
+
+    function probeScope() {
+        if (root._scopeSupport !== "unknown" || scopeProbe.running)
+            return;
+        scopeProbe.running = true;
+        scopeProbeTimeout.restart();
     }
 
     function launchApplication(application) {
@@ -84,7 +99,7 @@ Singleton {
         return actions.filter(action => {
             if (!action || !String(action.id || "").trim() || !String(action.name || "").trim())
                 return false;
-            return action.command.length > 0 && String(action.command[0]).trim() !== "";
+            return Array.isArray(action.command) && action.command.length > 0 && String(action.command[0]).trim() !== "";
         });
     }
 
@@ -127,8 +142,7 @@ Singleton {
             return false;
         if (application.noDisplay === true || application.hidden === true)
             return false;
-        return String(application.id || "").trim() !== "" && String(application.execString || application.exec
-                                                                    || "").trim() !== "";
+        return String(application.id || "").trim() !== "" && String(application.execString || application.exec || "").trim() !== "";
     }
 
     function refresh() {
@@ -148,11 +162,53 @@ Singleton {
             const byName = String(left.name || left.id).localeCompare(String(right.name || right.id));
             return byName !== 0 ? byName : String(left.id).localeCompare(String(right.id));
         });
+        root._appIndex.applications = null;
+        root._appIndex.byId.clear();
+        root._appIndex.byCommand = null;
         root.applications = next;
     }
 
     function getVisibleApplications() {
         return root.applications.slice();
+    }
+
+    function _ensureAppIndex() {
+        const applications = root.applications;
+        const index = root._appIndex;
+        if (index.applications === applications)
+            return index;
+        index.applications = applications;
+        index.byId.clear();
+        index.byCommand = null;
+        for (const application of applications) {
+            const id = String(application.id || "");
+            if (!index.byId.has(id))
+                index.byId.set(id, application);
+            const withSuffix = id + ".desktop";
+            if (!index.byId.has(withSuffix))
+                index.byId.set(withSuffix, application);
+            if (id.endsWith(".desktop")) {
+                const withoutSuffix = id.substring(0, id.length - 8);
+                if (!withoutSuffix.endsWith(".desktop") && !index.byId.has(withoutSuffix))
+                    index.byId.set(withoutSuffix, application);
+            }
+        }
+        return index;
+    }
+
+    function _commandIndex() {
+        const index = root._ensureAppIndex();
+        if (index.byCommand)
+            return index.byCommand;
+        const byCommand = new Map();
+        for (const application of root.applications) {
+            const command = String(application.execString || application.exec || "").trim().split(/\s+/)[0];
+            const commandName = command.substring(command.lastIndexOf("/") + 1);
+            if (commandName !== "" && !byCommand.has(commandName))
+                byCommand.set(commandName, application);
+        }
+        index.byCommand = byCommand;
+        return byCommand;
     }
 
     function findById(identifier) {
@@ -163,26 +219,31 @@ Singleton {
             return root.spaceApplication;
         if (value === root.settingsApplication.id)
             return root.settingsApplication;
-        const withoutSuffix = value.endsWith(".desktop") ? value.substring(0, value.length
-                                                                           - ".desktop".length) : value;
-        for (const application of root.applications) {
-            const id = String(application.id || "");
-            if (id === value || id === withoutSuffix || id === withoutSuffix + ".desktop") {
-                return application;
-            }
-        }
-        return null;
+        const application = root._ensureAppIndex().byId.get(value);
+        return application || null;
     }
 
     function iconSource(iconName) {
-        const revision = ThemeService.iconThemeRevision;
+        const revision = IconThemeService.iconThemeRevision;
         const value = String(iconName || "");
         if (value.startsWith("file://") || value.startsWith("image://"))
             return value;
         if (value.startsWith("/"))
             return Paths.fileUrl(value);
-        const resolved = Quickshell.iconPath(value || "application-x-executable", "application-x-executable");
-        return resolved && resolved !== "" ? resolved : "image://icon/application-x-executable";
+        const key = value || "application-x-executable";
+        const cache = root._iconCache;
+        if (cache.revision !== revision) {
+            cache.revision = revision;
+            cache.values.clear();
+        }
+        if (cache.values.has(key))
+            return cache.values.get(key);
+        const resolved = Quickshell.iconPath(key, "application-x-executable");
+        const source = resolved && resolved !== "" ? resolved : "image://icon/application-x-executable";
+        if (cache.values.size >= 512)
+            cache.values.clear();
+        cache.values.set(key, source);
+        return source;
     }
 
     function iconSourceForEntry(entry) {
@@ -197,13 +258,9 @@ Singleton {
         const command = String(entry.exec || "").trim().split(/\s+/)[0];
         const commandName = command.substring(command.lastIndexOf("/") + 1);
         if (commandName) {
-            for (const candidate of root.applications) {
-                const candidateCommand = String(candidate.execString || candidate.exec || "").trim().split(
-                          /\s+/)[0];
-                if (candidateCommand.substring(candidateCommand.lastIndexOf("/") + 1) === commandName) {
-                    return root.iconSource(candidate.icon);
-                }
-            }
+            const candidate = root._commandIndex().get(commandName);
+            if (candidate)
+                return root.iconSource(candidate.icon);
         }
         return root.iconSource("");
     }
@@ -216,5 +273,34 @@ Singleton {
         }
     }
 
-    Component.onCompleted: root.refresh()
+    Timer {
+        id: scopeProbeTimeout
+        interval: 3000
+        repeat: false
+        onTriggered: {
+            if (scopeProbe.running)
+                scopeProbe.running = false;
+            root._scopeSupport = "unavailable";
+        }
+    }
+
+    Process {
+        id: scopeProbe
+        command: ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--", "true"]
+        onExited: exitCode => {
+            scopeProbeTimeout.stop();
+            root._scopeSupport = exitCode === 0 ? "available" : "unavailable";
+        }
+    }
+
+    Component.onCompleted: {
+        root.refresh();
+        root.probeScope();
+    }
+
+    Component.onDestruction: {
+        scopeProbeTimeout.stop();
+        if (scopeProbe.running)
+            scopeProbe.running = false;
+    }
 }

@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import qs.commons
-import qs.app
+import qs.services
 
 Item {
     id: root
@@ -22,23 +22,20 @@ Item {
     property color shadowColor: Appearance.colors.colShadow
     property real shadowBlur: 0.72
     property real shadowVerticalOffset: 7
-    readonly property var blurRegionItems: [mainBlurRegion, button0BlurRegion, button1BlurRegion,
-        button2BlurRegion, button3BlurRegion, neck0BlurRegion, neck1BlurRegion, neck2BlurRegion,
-        neck3BlurRegion]
+    readonly property var blurRegionItems: [mainBlurRegion, button0BlurRegion, button1BlurRegion, button2BlurRegion, neck0BlurRegion, neck1BlurRegion, neck2BlurRegion]
 
     // The pill leads the motion; the trailing buttons follow with progressively
     // slower responses. Continuous damping avoids stops between authored poses.
-    readonly property real mainWidth: interpolate(collapsedMainWidth, expandedMainWidth, response(0, 6.2, 7.5,
-                                                                                                  0.4))
+    readonly property real mainWidth: interpolate(collapsedMainWidth, expandedMainWidth, response(0, 6.2, 7.5, 0.4))
     readonly property real mainCenterX: mainLeft + mainWidth / 2
     readonly property real mainRight: mainLeft + mainWidth
     readonly property real expandedMainRight: mainLeft + expandedMainWidth
     readonly property vector4d mainShape: Qt.vector4d(mainCenterX, shapeCenterY, mainWidth, shapeHeight)
-    readonly property var buttonShapes: [buttonShape(0), buttonShape(1), buttonShape(2), buttonShape(3)]
-    readonly property var travelDelays: [0.06, 0.036, 0.032]
-    readonly property var travelDecays: [7.2, 5.4, 5.4]
-    readonly property var travelFrequencies: [8.9, 6.2, 5.35]
-    readonly property var growthRates: [3.8, 3.1, 2.7]
+    readonly property var buttonShapes: [buttonShape(0), buttonShape(1), buttonShape(2), Qt.vector4d(0, 0, 0, 0)]
+    readonly property var travelDelays: [0.06, 0.036]
+    readonly property var travelDecays: [7.2, 5.4]
+    readonly property var travelFrequencies: [8.9, 6.2]
+    readonly property var growthRates: [3.8, 3.1]
 
     function smoothstep(value) {
         const progress = Math.max(0, Math.min(1, value));
@@ -58,10 +55,8 @@ Item {
     function response(delay, decay, frequency, phase) {
         const time = Math.max(0, Math.min(1, root.railProgress) - delay);
         const end = 1 - delay;
-        const value = 1 - Math.exp(-decay * time) * (Math.cos(frequency * time) + phase * Math.sin(frequency
-                                                                                                   * time));
-        const terminal = 1 - Math.exp(-decay * end) * (Math.cos(frequency * end) + phase * Math.sin(frequency
-                                                                                                    * end));
+        const value = 1 - Math.exp(-decay * time) * (Math.cos(frequency * time) + phase * Math.sin(frequency * time));
+        const terminal = 1 - Math.exp(-decay * end) * (Math.cos(frequency * end) + phase * Math.sin(frequency * end));
         return value / terminal;
     }
 
@@ -117,8 +112,7 @@ Item {
         const radius = Math.min(shape.z, shape.w, previous.z, previous.w) / 2;
         const distance = Math.abs(shape.x - previousX);
         const reach = radius + buttonBlend(index) / 4;
-        const halfHeight = Math.max(0, Math.min(radius, Math.sqrt(Math.max(0, reach * reach - distance * distance
-                                                                           / 4))) - root.blurEdgeInset);
+        const halfHeight = Math.max(0, Math.min(radius, Math.sqrt(Math.max(0, reach * reach - distance * distance / 4))) - root.blurEdgeInset);
         return Qt.vector4d((previousX + shape.x) / 2, root.shapeCenterY, distance, halfHeight * 2);
     }
 
@@ -136,9 +130,8 @@ Item {
         property vector4d button0Shape: root.buttonShapes[0]
         property vector4d button1Shape: root.buttonShapes[1]
         property vector4d button2Shape: root.buttonShapes[2]
-        property vector4d button3Shape: root.buttonShapes[3]
-        property vector4d blends: Qt.vector4d(root.buttonBlend(0), root.buttonBlend(1), root.buttonBlend(2),
-                                              root.buttonBlend(3))
+        property vector4d button3Shape: Qt.vector4d(0, 0, 0, 0)
+        property vector4d blends: Qt.vector4d(root.buttonBlend(0), root.buttonBlend(1), root.buttonBlend(2), 0)
 
         // A distinct resource URL for this uniform layout also invalidates
         // Qt's process-wide cache of the previous circle/bridge shader.
@@ -189,11 +182,6 @@ Item {
     }
 
     ShapeBlurRegion {
-        id: button3BlurRegion
-        shape: root.buttonShapes[3]
-    }
-
-    ShapeBlurRegion {
         id: neck0BlurRegion
         shape: root.neckBlurShape(0)
         inset: 0
@@ -210,13 +198,6 @@ Item {
     ShapeBlurRegion {
         id: neck2BlurRegion
         shape: root.neckBlurShape(2)
-        inset: 0
-        radius: 0
-    }
-
-    ShapeBlurRegion {
-        id: neck3BlurRegion
-        shape: root.neckBlurShape(3)
         inset: 0
         radius: 0
     }

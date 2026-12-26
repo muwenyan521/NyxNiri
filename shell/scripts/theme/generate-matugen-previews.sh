@@ -5,6 +5,9 @@
 # generate-matugen-colors.sh so the scheme-switch path never waits on it; also
 # safe to run by hand. Best effort: any single-scheme failure is skipped, the
 # picker falls back to the live palette.
+#
+# issue #172: each call passes a generated minimal --config so the user's
+# ~/.config/matugen/config.toml (templates/hooks) can never run here.
 set -uo pipefail
 
 mode=dark
@@ -45,15 +48,28 @@ fi
 if ! command -v mktemp >/dev/null 2>&1; then
     exit 0
 fi
-runtime_home="${TMPDIR:-/tmp}/nyxuri-previews"
-mkdir -p -- "$runtime_home"
-work=$(mktemp -d "$runtime_home/previews.XXXXXX")
+
+target_dir="$generated_home/nyxuri"
+target="$generated_home/nyxuri/scheme-previews.json"
+stamp_file="$target_dir/.scheme-previews.stamp"
+if [[ -n "$image_path" ]]; then
+    source_sig=$(stat -c '%n|%s|%Y' -- "$image_path" 2>/dev/null || printf '%s' "$image_path")
+else
+    source_sig="color|$source_color"
+fi
+stamp="$mode|$source_sig"
+if [[ -s "$target" && -f "$stamp_file" ]] && [[ "$(<"$stamp_file")" == "$stamp" ]]; then
+    exit 0
+fi
+
+runtime_home="${TMPDIR:-/tmp}"
+work=$(mktemp -d "$runtime_home/nyxuri-previews.XXXXXX")
 cleanup() { rm -rf -- "$work"; }
+matugen_config="$work/isolation.toml"
+printf '[config]\nversion_check = false\n\n[templates]\n' > "$matugen_config"
 trap cleanup EXIT
 
-previews="$work/previews.json"
-printf '{\n' > "$previews"
-first=true
+accepted=()
 
 # matugen scheme values; the Noctalia-facing names map 1:1 for the m3-* family
 # (see the scheme contract in the P4 ledger).
@@ -61,30 +77,32 @@ for scheme in scheme-tonal-spot scheme-content scheme-expressive scheme-fidelity
               scheme-fruit-salad scheme-monochrome scheme-neutral scheme-rainbow scheme-vibrant; do
     common_args=(--mode "$mode" --type "$scheme" --json hex -q)
     if [[ -n "$image_path" ]]; then
-        matugen --source-color-index 0 image "$image_path" "${common_args[@]}" \
+        matugen --config "$matugen_config" --source-color-index 0 image "$image_path" "${common_args[@]}" \
             > "$work/$scheme.json" 2>/dev/null || continue
     else
-        matugen color hex "$source_color" "${common_args[@]}" \
+        matugen --config "$matugen_config" color hex "$source_color" "${common_args[@]}" \
             > "$work/$scheme.json" 2>/dev/null || continue
     fi
     [[ -s "$work/$scheme.json" ]] || continue
     if ! jq -e '.colors | (type == "object" and (keys | length == 50))' "$work/$scheme.json" >/dev/null 2>&1; then
         continue
     fi
-
-    if [[ "$first" == true ]]; then
-        first=false
-    else
-        printf ',\n' >> "$previews"
+    reduced="$work/$scheme.reduced.json"
+    if ! jq -c --arg id "$scheme" '{($id): (.colors | with_entries(.value = .value.default.color))}' \
+            "$work/$scheme.json" > "$reduced" 2>/dev/null; then
+        continue
     fi
-    jq -c --arg id "$scheme" '{($id): (.colors | with_entries(.value = .value.default.color))}' "$work/$scheme.json" >> "$previews" \
-        || { first=true; printf '\n' >> "$previews"; }
+    accepted+=("$reduced")
 done
 
-printf '\n}\n' >> "$previews"
-if ! jq -e . "$previews" >/dev/null 2>&1; then
+if [[ ${#accepted[@]} -eq 0 ]]; then
     exit 0
 fi
-mkdir -p -- "$generated_home/nyxuri"
-jq -S . "$previews" > "$generated_home/nyxuri/.scheme-previews.tmp" \
-    && mv -f -- "$generated_home/nyxuri/.scheme-previews.tmp" "$generated_home/nyxuri/scheme-previews.json"
+mkdir -p -- "$target_dir"
+staged=$(mktemp "$target_dir/.scheme-previews.XXXXXX")
+if jq -S -s 'add' "${accepted[@]}" > "$staged" 2>/dev/null; then
+    mv -f -- "$staged" "$target"
+    printf '%s' "$stamp" > "$stamp_file"
+else
+    rm -f -- "$staged"
+fi

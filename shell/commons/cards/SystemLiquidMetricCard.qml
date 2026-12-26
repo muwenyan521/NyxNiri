@@ -5,6 +5,7 @@ import Qt5Compat.GraphicalEffects
 import M3Shapes
 import qs.commons
 import qs.ui
+import qs.ui.m3 as M3
 
 Item {
     id: root
@@ -22,19 +23,17 @@ Item {
     readonly property real targetLevel: root.valueAvailable ? Math.max(0, Math.min(1, root.level)) : 0
     property real animatedLevel: targetLevel
     readonly property string metricFontFamily: Fonts.expressive
-    readonly property var metricFontAxes: Fonts.bundledFamilyAvailable && Fonts.expressive
-                                          === Fonts.bundledFamilyName ? ({
-                                                                             "ROND": 25,
-                                                                             "wdth": 62
-                                                                         }) : ({})
+    readonly property var metricFontAxes: Fonts.bundledFamilyAvailable && Fonts.expressive === Fonts.bundledFamilyName ? ({
+            "ROND": 25,
+            "wdth": 62
+        }) : ({})
 
     Accessible.name: root.accessibilityName
 
     Behavior on animatedLevel {
-        NumberAnimation {
-            duration: Appearance.animation.expressiveSlowSpatial.duration
-            easing.type: Appearance.animation.expressiveSlowSpatial.type
-            easing.bezierCurve: Appearance.animation.expressiveSlowSpatial.bezierCurve
+        M3.SpatialAnim {
+            speed: M3Motion.slow
+            schemeOverride: "standard"
         }
     }
 
@@ -99,9 +98,7 @@ Item {
                             for (let index = 0; index < 4; index += 1) {
                                 const x = index * waveLength;
                                 result += "Q " + (x + half / 2) + ",0 " + (x + half) + "," + amplitude + " ";
-                                result += "Q " + (x + half + half / 2) + "," + (amplitude * 2) + " " + (x
-                                                                                                        + waveLength)
-                                        + "," + amplitude + " ";
+                                result += "Q " + (x + half + half / 2) + "," + (amplitude * 2) + " " + (x + waveLength) + "," + amplitude + " ";
                             }
                             return result + "L " + width + "," + height + " L 0," + height + " Z";
                         }
@@ -125,7 +122,7 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 text: root.iconName
                 color: root.contentColor
-                iconSize: Typography.headlineSmall.pixelSize + 4
+                iconSize: NexusStyle.font.headlineSmall + 4
                 fill: 1
             }
 
@@ -133,10 +130,11 @@ Item {
                 Layout.fillWidth: true
                 text: root.valueText
                 color: root.contentColor
-                renderType: Text.NativeRendering
+                renderType: Fonts.renderType
+                font.hintingPreference: Fonts.hintingPreference
                 font {
                     family: root.metricFontFamily
-                    pixelSize: Typography.headlineMedium.pixelSize
+                    pixelSize: NexusStyle.font.headlineMedium
                     weight: Font.DemiBold
                     variableAxes: root.metricFontAxes
                 }
@@ -147,9 +145,11 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: root.supportingText
+                renderType: Fonts.renderType
+                font.hintingPreference: Fonts.hintingPreference
                 color: root.contentColor
                 font.family: Fonts.expressive
-                font.pixelSize: Typography.labelSmall.pixelSize
+                font.pixelSize: NexusStyle.font.labelSmall
                 font.weight: Font.DemiBold
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideMiddle

@@ -10,73 +10,23 @@ en = "{Colors.BOLD_RED}[Not installed]{Colors.RESET}"
 zh = "{Colors.BOLD_CYAN}[运行中]{Colors.RESET}"
 en = "{Colors.BOLD_CYAN}[Running]{Colors.RESET}"
 
-[menu_title]
-zh = """\n  {Colors.BOLD_CYAN}── {PROJECT_NAME} 控制面板 ──{Colors.RESET}
-"""
-en = """\n  {Colors.BOLD_CYAN}── {PROJECT_NAME} Control Panel ──{Colors.RESET}
-"""
 
-[menu_group_deploy]
-zh = "  {Colors.BOLD_BLUE}部署{Colors.RESET}"
-en = "  {Colors.BOLD_BLUE}Setup{Colors.RESET}"
 
-[menu_opt1]
-zh = "应用配置"
-en = "Apply configs"
 
-[menu_opt_preset]
-zh = "切换形态"
-en = "Switch form"
 
-[menu_opt2]
-zh = "软件与依赖"
-en = "Software & dependencies"
 
-[menu_group_maint]
-zh = "  {Colors.BOLD_BLUE}管理{Colors.RESET}"
-en = "  {Colors.BOLD_BLUE}Manage{Colors.RESET}"
 
-[menu_group_system]
-zh = "  {Colors.BOLD_BLUE}诊断{Colors.RESET}"
-en = "  {Colors.BOLD_BLUE}Diagnostics{Colors.RESET}"
 
-[menu_opt3]
-zh = "快照管理"
-en = "Snapshots"
 
-[menu_opt4]
-zh = "检查更新"
-en = "Check updates"
 
-[menu_opt5]
-zh = "系统诊断"
-en = "System diagnostics"
 
-[menu_opt6]
-zh = "导出报告"
-en = "Export report"
 
-[menu_opt7]
-zh = "卸载"
-en = "Uninstall"
 
-[menu_opt0]
-zh = "退出"
-en = "Exit"
 
-[snapshot_menu_title]
-zh = """\n  {Colors.BOLD_CYAN}── 快照管理 ──{Colors.RESET}
-"""
-en = """\n  {Colors.BOLD_CYAN}── Snapshot Management ──{Colors.RESET}
-"""
 
 [snapshot_sub_create]
 zh = "创建快照"
 en = "Create snapshot"
-
-[snapshot_sub_list]
-zh = "查看快照列表"
-en = "List snapshots"
 
 [snapshot_sub_delete]
 zh = "删除快照"
@@ -86,9 +36,6 @@ en = "Delete snapshots"
 zh = "回滚快照"
 en = "Restore snapshot"
 
-[snapshot_sub_back]
-zh = "返回"
-en = "Back"
 
 [status_wallpapers_installed]
 zh = "{Colors.BOLD_GREEN}[已下载]{Colors.RESET}"
@@ -134,6 +81,18 @@ en = "Details"
 zh = "配置:       已安装 {0} 项"
 en = "Configs:        {0} installed"
 
+[summary_item_configs_already_enabled]
+zh = "配置:       {0} 项已启用（未重部署）"
+en = "Configs:        {0} already enabled (not redeployed)"
+
+[summary_item_configs_mixed]
+zh = "配置:       新装 {0} 项，已启用跳过 {1} 项"
+en = "Configs:        {0} installed, {1} already enabled (skipped)"
+
+[summary_already_enabled_hint]
+zh = "已启用插件不会在安装流程中覆盖配置；如需同步模板改动，请走 Update / `nyxuri update`。"
+en = "Already-enabled plugins are skipped during install; run Update / `nyxuri update` to sync template changes."
+
 [summary_item_configs_skip]
 zh = "配置:       已跳过"
 en = "Configs:        Skipped"
@@ -174,10 +133,6 @@ en = "Next steps"
 zh = "启动桌面 : 运行 niri-session"
 en = "Start Desktop : Run niri-session"
 
-[summary_next_manual]
-zh = "速查手册 : 运行 nyxhelp"
-en = "Quick Manual  : Run nyxhelp"
-
 [summary_next_panel]
 zh = "控制面板 : 运行 {CLI_CMD}"
 en = "Control Panel : Run {CLI_CMD}"
@@ -190,57 +145,18 @@ en = "[!] pacman not found: this does not look like an Arch-based distribution"
 zh = "依赖安装通过 pacman 与 AUR 完成，在别的发行版上无法自动进行。配置文件仍可手动取用：仓库 plugins/ 目录下的内容按普通 dotfiles 复制到 ~/.config 即可，壁纸在 plugins/wallpapers。欢迎来仓库 Issue 说说你的发行版，人多了会考虑支持。"
 en = "{PROJECT_NAME} installs its dependencies through pacman and the AUR, which is not available here. You can still take the configs manually: copy whatever you need from the repository plugins/ directory into ~/.config like ordinary dotfiles, wallpapers live in plugins/wallpapers. Feel free to open an Issue and tell us your distro, support may come if there is demand."
 
-[summary_action_title]
-zh = """\n  {Colors.BOLD_CYAN}── 下一步 ──{Colors.RESET}
-"""
-en = """\n  {Colors.BOLD_CYAN}── Next steps ──{Colors.RESET}
-"""
 
-[summary_action_star]
-zh = "去 GitHub 点个 Star"
-en = "Star on GitHub"
 
-[summary_action_exit]
-zh = "退出"
-en = "Exit"
 
-[summary_action_hint]
-zh = "  {Colors.DARK_GRAY}[↑/↓/j/k] 移动  [Enter/Space] 选择  [0/q] 退出{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[↑/↓/j/k] Move  [Enter/Space] Select  [0/q] Exit{Colors.RESET}"
 
-[summary_action_hint_short]
-zh = "  {Colors.DARK_GRAY}[↑/↓] 移动  [Enter] 选择  [q] 退出{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[↑/↓] Move  [Enter] Select  [q] Exit{Colors.RESET}"
 
-[msg_star_opened]
-zh = """\n  {Colors.BOLD_GREEN}[✓] 感谢支持！已打开项目主页：{Colors.RESET} {0}
-"""
-en = """\n  {Colors.BOLD_GREEN}[✓] Thanks for your support! Opened repository:{Colors.RESET} {0}
-"""
 
 [test_start]
 zh = """\n{Colors.BOLD_BLUE}:: [test] 幂等测试部署 (跳过备份与依赖检查)…{Colors.RESET}"""
 en = """\n{Colors.BOLD_BLUE}:: [test] Idempotent test deploy (skipped backup & deps)…{Colors.RESET}"""
 
-[menu_hint]
-zh = """\n  {Colors.DARK_GRAY}[↑/↓/j/k] 移动  [Enter/Space] 选择  [0/q] 退出{Colors.RESET}"""
-en = """\n  {Colors.DARK_GRAY}[↑/↓/j/k] Move  [Enter/Space] Select  [0/q] Exit{Colors.RESET}"""
 
-[menu_hint_short]
-zh = """\n  {Colors.DARK_GRAY}[↑/↓] 移动  [Enter] 选择  [q] 退出{Colors.RESET}"""
-en = """\n  {Colors.DARK_GRAY}[↑/↓] Move  [Enter] Select  [q] Exit{Colors.RESET}"""
 
-[submenu_hint]
-zh = """\n  {Colors.DARK_GRAY}[↑/↓/j/k] 移动  [Enter/Space] 选择  [0/q] 返回{Colors.RESET}"""
-en = """\n  {Colors.DARK_GRAY}[↑/↓/j/k] Move  [Enter/Space] Select  [0/q] Back{Colors.RESET}"""
-
-[submenu_hint_short]
-zh = """\n  {Colors.DARK_GRAY}[↑/↓] 移动  [Enter] 选择  [q] 返回{Colors.RESET}"""
-en = """\n  {Colors.DARK_GRAY}[↑/↓] Move  [Enter] Select  [q] Back{Colors.RESET}"""
-
-[checklist_hint_short]
-zh = "  {Colors.DARK_GRAY}[↑/↓] 移动  [Space] 勾选  [Enter] 确认  [Esc] 取消{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[↑/↓] Move  [Space] Toggle  [Enter] Confirm  [Esc] Cancel{Colors.RESET}"
 
 [press_any_key]
 zh = """\n按任意键继续…"""
@@ -276,17 +192,9 @@ en = "View changes"
 zh = "仅更新代码"
 en = "Update code only"
 
-[selective_hint]
-zh = "  {Colors.DARK_GRAY}[↑/↓/j/k] 移动  [Space] 切换  [a] 全选  [n] 清空  [Enter] 确认  [Esc] 取消{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[↑/↓/j/k] Move  [Space] Toggle  [a] All  [n] None  [Enter] Confirm  [Esc] Cancel{Colors.RESET}"
-
 [clean_menu_title]
 zh = "缓存清理 — 勾选要清理的项目，回车执行"
 en = "Cache Cleaner — toggle tasks, Enter to run"
-
-[clean_menu_hint]
-zh = "  {Colors.DARK_GRAY}[↑/↓/j/k] 移动  [Space] 勾选  [a] 全选  [n] 清空  [Enter] 执行  [Esc/q] 取消{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[↑/↓/j/k] Move  [Space] Toggle  [a] All  [n] None  [Enter] Run  [Esc/q] Cancel{Colors.RESET}"
 
 [upgrading_selected]
 zh = """\n{Colors.BOLD_BLUE}:: 正在更新选中组件…{Colors.RESET}"""
@@ -299,24 +207,24 @@ en = """\n  {Colors.BOLD_CYAN}── Select components ──{Colors.RESET}
 """
 
 [master_item_config]
-zh = "配置: {0}"
-en = "Config: {0}"
+zh = "{0}"
+en = "{0}"
 
 [master_item_asset]
-zh = "壁纸包: {0}"
-en = "Wallpapers: {0}"
+zh = "壁纸包 {0}"
+en = "Wallpapers {0}"
 
 [master_item_wm_section]
-zh = """\n  {Colors.BOLD_BLUE}── 窗口管理器 (单选) ──{Colors.RESET}"""
-en = """\n  {Colors.BOLD_BLUE}── Window Manager (Select One) ──{Colors.RESET}"""
+zh = "窗口管理器"
+en = "Window manager"
 
 [master_item_apps_section]
-zh = """\n  {Colors.BOLD_BLUE}── 应用与组件配置 ──{Colors.RESET}"""
-en = """\n  {Colors.BOLD_BLUE}── Apps & Components ──{Colors.RESET}"""
+zh = "应用与组件"
+en = "Apps & components"
 
 [master_item_behavior]
-zh = """\n  ── 选项 ──"""
-en = """\n  ── Options ──"""
+zh = "选项"
+en = "Options"
 
 [master_item_backup]
 zh = "安装前自动创建快照"
@@ -331,10 +239,6 @@ zh = """\n  {Colors.BOLD_CYAN}── 卸载 ──{Colors.RESET}
 """
 en = """\n  {Colors.BOLD_CYAN}── Uninstall ──{Colors.RESET}
 """
-
-[uninstall_hint]
-zh = "  {Colors.DARK_GRAY}空格 切换  a 全选  n 全不选  Enter 确认  q 取消{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}Space toggle  a all  n none  Enter confirm  q cancel{Colors.RESET}"
 
 [uninstall_group_user]
 zh = "  {Colors.BOLD_BLUE}用户配置{Colors.RESET}"
@@ -380,6 +284,10 @@ en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Removed: {0}"
 zh = "{Colors.DARK_GRAY}[!]{Colors.RESET} 不存在，跳过: {0}"
 en = "{Colors.DARK_GRAY}[!]{Colors.RESET} Not present, skipped: {0}"
 
+[uninstall_skip_unmanaged]
+zh = "{Colors.DARK_GRAY}[!]{Colors.RESET} 非 Nyxuri 管理，保留原样: {0}"
+en = "{Colors.DARK_GRAY}[!]{Colors.RESET} Not managed by Nyxuri, left untouched: {0}"
+
 [uninstall_failed]
 zh = "{Colors.BOLD_RED}[✗]{Colors.RESET} 失败: {0}"
 en = "{Colors.BOLD_RED}[✗]{Colors.RESET} Failed: {0}"
@@ -416,10 +324,6 @@ en = "{Colors.BOLD_BLUE}Deep clean cancelled{Colors.RESET}"
 zh = """\n{Colors.BOLD_RED}:: 开始深度清理…{Colors.RESET}"""
 en = """\n{Colors.BOLD_RED}:: Starting deep clean…{Colors.RESET}"""
 
-[restore_origin_done]
-zh = "{Colors.BOLD_GREEN}[✓] 已恢复至初始环境{Colors.RESET}"
-en = "{Colors.BOLD_GREEN}[✓] Restored system to original state{Colors.RESET}"
-
 [no_backups_found]
 zh = "{Colors.BOLD_YELLOW}[!] 未找到可用快照{Colors.RESET}"
 en = "{Colors.BOLD_YELLOW}[!] No configuration snapshots found{Colors.RESET}"
@@ -434,19 +338,11 @@ zh = """\n  {Colors.BOLD_CYAN}── 选择要恢复的快照 ──{Colors.RESE
 en = """\n  {Colors.BOLD_CYAN}── Select Snapshot to Restore ──{Colors.RESET}
 """
 
-[rollback_select_hint]
-zh = "  {Colors.DARK_GRAY}[↑/↓/j/k] 移动  [Enter] 确认回滚  [Esc/q] 取消{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[↑/↓/j/k] Move  [Enter] Confirm Rollback  [Esc/q] Cancel{Colors.RESET}"
-
 [delete_snapshot_title]
 zh = """\n  {Colors.BOLD_CYAN}── 选择要删除的快照 ──{Colors.RESET}
 """
 en = """\n  {Colors.BOLD_CYAN}── Select Snapshots to Delete ──{Colors.RESET}
 """
-
-[delete_snapshot_hint]
-zh = "  {Colors.DARK_GRAY}[↑/↓/j/k] 移动  [Space] 勾选  [a] 全选  [n] 清空  [Enter] 确认  [Esc] 取消{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[↑/↓/j/k] Move  [Space] Toggle  [a] All  [n] None  [Enter] Confirm  [Esc] Cancel{Colors.RESET}"
 
 [rollback_invalid_num]
 zh = "{Colors.BOLD_RED}[✗] 无效序号，已取消回滚{Colors.RESET}"
@@ -476,9 +372,6 @@ en = "{Colors.BOLD_GREEN}[✓] Restored to snapshot: {0}{Colors.RESET}"
 zh = "{Colors.CYAN}[ℹ] 显式保留当前自定义配置 (*__custom__*){Colors.RESET}"
 en = "{Colors.CYAN}[ℹ] Explicitly retained current custom configurations (*__custom__*){Colors.RESET}"
 
-[snapshot_note_prompt]
-zh = "▸ 请输入快照备注（直接回车跳过）: "
-en = "▸ Enter snapshot note (press Enter to skip): "
 
 [delete_confirm]
 zh = """\n{Colors.BOLD_RED}[!] 将删除快照: {0}{Colors.RESET}"""
@@ -521,10 +414,6 @@ zh = """\n  {Colors.BOLD_CYAN}── 核心依赖 ──{Colors.RESET}
 """
 en = """\n  {Colors.BOLD_CYAN}── Core Dependencies ──{Colors.RESET}
 """
-
-[dep_menu_hint]
-zh = "  {Colors.DARK_GRAY}[↑/↓/j/k] 移动  [Space] 切换  [a] 全选  [n] 清空  [Enter] 安装  [0/q] 返回{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[↑/↓/j/k] Move  [Space] Toggle  [a] All  [n] None  [Enter] Install  [0/q] Back{Colors.RESET}"
 
 [installing_selected]
 zh = """\n{Colors.BOLD_BLUE}:: 正在安装选中依赖…{Colors.RESET}"""
@@ -773,12 +662,13 @@ zh = """{0} 桌面插件引擎 ({1})
   add <git-url|本地目录> [--enable]  安装第三方插件（绝不执行包内代码，默认停用）
   remove <插件> [-y]                 移除第三方插件（停用 → 撤回 → 时间戳备份）
   update <插件> [-y]                 更新第三方插件（diff 预览，拒绝非快进）
-  doctor [插件]                      三态对账（Synced/Drifted/Ghost）+ 系统体检
+  doctor [插件]                      状态校验（Synced/Drifted/Ghost）+ 系统体检
 
 系统与领域:
   install [full|config]              应用配置（full = 含壁纸与钩子重放）
   update [--force|--no-deploy] [--to <tag|commit>]  更新引擎源码，并按需应用配置
   shell [get|set|switch|status]      查看或切换桌面外壳插槽（实验性）
+  tool [--exec|--json] <动作>        解析并执行工具动作（launcher/translate/wallpaper-picker）
   theme [toggle|dark|light|sync|status]  原生切换或同步深浅主题
   deps [core]                        核心依赖勾选单
   pkg <install|upgrade|remove|search|info|installed>  包管理直通
@@ -802,12 +692,13 @@ Plugin verbs (a plugin = any independently switchable desktop capability):
   add <git-url|local-dir> [--enable]   Install a third-party plugin (never runs package code, stays off by default)
   remove <plugin> [-y]                 Remove a third-party plugin (off → withdraw → timestamped backup)
   update <plugin> [-y]                 Update a third-party plugin (diff preview, refuses non-fast-forward)
-  doctor [plugin]                      Three-state audit (Synced/Drifted/Ghost) + system checkup
+  doctor [plugin]                      Status check (Synced/Drifted/Ghost) + system checkup
 
 System & Domains:
   install [full|config]              Apply configs (full = wallpapers + hook replay)
   update [--force|--no-deploy] [--to <tag|commit>]  Update the engine source, optionally apply configs
   shell [get|set|switch|status]      Inspect or switch desktop shell slot (experimental)
+  tool [--exec|--json] <action>      Resolve or run a tool action (launcher/translate/wallpaper-picker)
   theme [toggle|dark|light|sync|status]  Switch or sync light/dark theme
   deps [core]                        Core dependencies checklist
   pkg <install|upgrade|remove|search|info|installed>  Direct package management
@@ -914,8 +805,8 @@ zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 已更新: {0}"
 en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Updated: {0}"
 
 [cli_update_redeployed]
-zh = "插件处于启用状态，已通过事务重新应用"
-en = "Plugin was enabled; re-applied through the transaction"
+zh = "插件处于启用状态，已重新应用配置"
+en = "Plugin was enabled; re-applied configuration"
 
 [cli_update_disabled_hint]
 zh = "插件处于停用状态，下次 {CLI_CMD} on {0} 时生效"
@@ -937,9 +828,17 @@ en = "{0}: disabled, living area wiped"
 zh = "{0}: 本已停用，无动作"
 en = "{0}: already disabled, no-op"
 
+[cli_step_hook_replayed]
+zh = "{0}: 已补写系统配置"
+en = "{0}: system configuration re-applied"
+
+[cli_step_hook_failed]
+zh = "{0}: 系统配置写入失败: {1}"
+en = "{0}: system configuration failed: {1}"
+
 [cli_step_failed]
-zh = "{0}: 事务失败"
-en = "{0}: transaction failed"
+zh = "{0}: 操作失败"
+en = "{0}: operation failed"
 
 [cli_step_deploy_failed]
 zh = "{0}: 部署失败"
@@ -953,6 +852,14 @@ en = "{0}: missing declared packages: {1}"
 zh = "{0}: 被已启用的依赖方阻断: {1}"
 en = "{0}: blocked by enabled dependents: {1}"
 
+[cli_step_invalid_form]
+zh = "{0}: 形态名不合法: {1}"
+en = "{0}: invalid form name: {1}"
+
+[cli_step_form_not_found]
+zh = "{0}: 没有名为 '{1}' 的形态（{CLI_CMD} use {0} list 查看）"
+en = "{0}: no such form '{1}' (see `{CLI_CMD} use {0} list`)"
+
 [cli_step_archived]
 zh = "收存 {0} 个自定义文件"
 en = "archived {0} custom file(s) to the Archive"
@@ -965,9 +872,21 @@ en = "foreign file(s) left untouched: {0}"
 zh = "包保留在系统: {0}"
 en = "package(s) kept on the system: {0}"
 
-[cli_list_header]
-zh = "{Colors.BOLD}插件                          状态          形态{Colors.RESET}"
-en = "{Colors.BOLD}Plugin                          State         Form{Colors.RESET}"
+[cli_step_drift_archived]
+zh = "已归档 {0} 个你改动过的文件"
+en = "{0} edited file(s) archived to drift"
+
+[cli_list_col_plugin]
+zh = "插件"
+en = "Plugin"
+
+[cli_list_col_state]
+zh = "状态"
+en = "State"
+
+[cli_list_col_form]
+zh = "形态"
+en = "Form"
 
 [cli_list_none]
 zh = "蓝图为空：plugins/ 下没有插件。"
@@ -986,8 +905,8 @@ zh = "部署目标"
 en = "Target"
 
 [cli_detail_runtime]
-zh = "运行态插件：开关落在账本，由运行中的 Shell 投影，无部署目标"
-en = "Runtime plugin: the switch lives in the ledger, projected by the running shell — no deploy target"
+zh = "运行态插件：开关保存在 state.json，由运行中的 Shell 动态加载，无部署目标"
+en = "Runtime plugin: switch stored in state.json, loaded dynamically by the running shell — no deploy target"
 
 [cli_detail_dependencies]
 zh = "依赖插件"
@@ -1014,24 +933,28 @@ zh = "归档"
 en = "Archive"
 
 [cli_detail_updated]
-zh = "最近事务"
+zh = "最近更新"
 en = "Updated"
 
 [cli_detail_never_switched]
-zh = "从未开关：实机白纸，无账本记录"
-en = "Never switched: white paper, no ledger record"
+zh = "从未开关：实机白纸，无记录"
+en = "Never switched: white paper, no records"
+
+[cli_detail_manifest_unreadable]
+zh = "manifest 无法读取，declared 信息不可用: {0}"
+en = "manifest unreadable, declarations unavailable: {0}"
 
 [cli_detail_audit]
-zh = "对账"
-en = "Audit"
+zh = "状态"
+en = "Status"
 
 [cli_audit_header]
-zh = "{Colors.BOLD}插件对账（声明 vs 实机）:{Colors.RESET}"
-en = "{Colors.BOLD}Plugin audit (declared vs living):{Colors.RESET}"
+zh = "{Colors.BOLD}插件状态（声明 vs 实机）:{Colors.RESET}"
+en = "{Colors.BOLD}Plugin status (declared vs living):{Colors.RESET}"
 
 [cli_audit_clean]
-zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 对账干净：无漂移、无幽灵。"
-en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Audit clean: no drift, no ghosts."
+zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 状态一致：无漂移、无幽灵。"
+en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Status clean: no drift, no ghosts."
 
 [cli_audit_drifted_hint]
 zh = "{Colors.BOLD_YELLOW}[!]{Colors.RESET} Drifted = 存在你的改动，更新会原样保留；`nyxuri update --force` 可采纳模板版"
@@ -1039,7 +962,7 @@ en = "{Colors.BOLD_YELLOW}[!]{Colors.RESET} Drifted = your changes are present; 
 
 [cli_audit_ghost_hint]
 zh = "{Colors.BOLD_RED}[✗]{Colors.RESET} Ghost = 目录存在但未登记：更新不会覆盖它；`nyxuri on <plugin>` 收编并开始追踪"
-en = "{Colors.BOLD_RED}[✗]{Colors.RESET} Ghost = living files without a ledger record: updates never clobber them — `nyxuri on <plugin>` adopts and starts tracking"
+en = "{Colors.BOLD_RED}[✗]{Colors.RESET} Ghost = living files without a record: updates never clobber them — `nyxuri on <plugin>` adopts and starts tracking"
 
 [preflight_express_summary]
 zh = """\n{Colors.BOLD_BLUE}:: 即将执行以下更改:{Colors.RESET}"""
@@ -1069,37 +992,17 @@ en = """\n{Colors.BOLD_BLUE}:: These steps need sudo. Authenticate once:{Colors.
 zh = "{Colors.BOLD_BLUE}:: 下载资源 ({0}/{1})…{Colors.RESET}"
 en = "{Colors.BOLD_BLUE}:: Downloading asset ({0}/{1})…{Colors.RESET}"
 
-[net_download_hint]
-zh = "  {Colors.DARK_GRAY}[Esc/Ctrl+C] 跳过当前节点并切换下一源{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[Esc/Ctrl+C] Skip this mirror and try the next{Colors.RESET}"
-
-[net_download_node]
-zh = "  [{0}/{1}] [{2}] 下载中… "
-en = "  [{0}/{1}] [{2}] Downloading… "
-
 [net_download_ok]
 zh = "{Colors.BOLD_GREEN}[✓] 成功 (HTTP 200, {0}ms){Colors.RESET}"
 en = "{Colors.BOLD_GREEN}[✓] Success (HTTP 200, {0}ms){Colors.RESET}"
-
-[net_download_node_ok]
-zh = """{Colors.BOLD_GREEN}[✓] 已通过 [{0}] 拉取{Colors.RESET}
-"""
-en = """{Colors.BOLD_GREEN}[✓] Downloaded via [{0}]{Colors.RESET}
-"""
 
 [net_download_fail]
 zh = "{Colors.BOLD_RED}[✗] 失败 (HTTP {0}){Colors.RESET}"
 en = "{Colors.BOLD_RED}[✗] Failed (HTTP {0}){Colors.RESET}"
 
 [net_download_interrupted]
-zh = "{Colors.BOLD_YELLOW}[!] 已跳过当前节点，尝试下一节点…{Colors.RESET}"
-en = "{Colors.BOLD_YELLOW}[!] Current mirror skipped; trying next…{Colors.RESET}"
-
-[net_download_all_fail]
-zh = """{Colors.BOLD_RED}[✗] 所有镜像节点均拉取失败{Colors.RESET}
-"""
-en = """{Colors.BOLD_RED}[✗] All mirror nodes failed{Colors.RESET}
-"""
+zh = "{Colors.BOLD_YELLOW}[!] 下载已取消{Colors.RESET}"
+en = "{Colors.BOLD_YELLOW}[!] Download cancelled{Colors.RESET}"
 
 [log_keep_custom_file]
 zh = "  {Colors.BOLD_GREEN}[✓]{Colors.RESET} 保留自定义文件: ~/.config/{0}"
@@ -1146,8 +1049,8 @@ zh = "来源不明（插件未登记；`nyxuri on <plugin>` 收编后恢复模�
 en = "Unresolved origin (plugin not registered; `nyxuri on <plugin>` restores template updates)"
 
 [log_deploy_config_item]
-zh = "  {Colors.BOLD_GREEN}[✓]{Colors.RESET} 安装配置: ~/.config/{0}"
-en = "  {Colors.BOLD_GREEN}[✓]{Colors.RESET} Installed config: ~/.config/{0}"
+zh = "  {Colors.BOLD_GREEN}[✓]{Colors.RESET} 安装配置: {0}"
+en = "  {Colors.BOLD_GREEN}[✓]{Colors.RESET} Installed config: {0}"
 
 [log_gtk_theme_init]
 zh = "  {Colors.BOLD_GREEN}[✓]{Colors.RESET} 初始化主题与 GTK 同步"
@@ -1173,10 +1076,6 @@ en = "  {Colors.BOLD_GREEN}[✓]{Colors.RESET} Restored: ~/.config/{0}"
 [log_remove_item]
 zh = "  {Colors.BOLD_RED}[✗]{Colors.RESET} 已移除: ~/.config/{0}"
 en = "  {Colors.BOLD_RED}[✗]{Colors.RESET} Removed: ~/.config/{0}"
-
-[log_restoring_origin_config]
-zh = ":: 正在恢复初始配置: {0}…"
-en = ":: Restoring initial backup: {0}…"
 
 [log_uninstall_cancelled]
 zh = "已取消卸载"
@@ -1304,13 +1203,7 @@ zh = """\n  {Colors.BOLD_CYAN}── {Colors.RESET}{0} 形态{Colors.BOLD_CYAN} 
 en = """\n  {Colors.BOLD_CYAN}── {Colors.RESET}{0} forms{Colors.BOLD_CYAN} ──{Colors.RESET}  ({Colors.DIM}* = active{Colors.RESET})
 """
 
-[preset_src_official]
-zh = "官方"
-en = "official"
 
-[preset_src_user]
-zh = "用户"
-en = "user"
 
 [preset_applied]
 zh = "  {Colors.BOLD_GREEN}[✓]{Colors.RESET} 已切换 {0} 形态: {1}"
@@ -1323,6 +1216,10 @@ en = "  {Colors.BOLD_RED}[✗]{Colors.RESET} Failed to apply form '{1}' to {0}"
 [preset_not_found]
 zh = "  {Colors.BOLD_YELLOW}[!]{Colors.RESET} {0} 没有名为 '{1}' 的形态"
 en = "  {Colors.BOLD_YELLOW}[!]{Colors.RESET} No form '{1}' for {0}"
+
+[preset_axis_unsupported]
+zh = "  {Colors.BOLD_YELLOW}[!]{Colors.RESET} {0} 是单文件或共享生活区插件，形态轴不适用"
+en = "  {Colors.BOLD_YELLOW}[!]{Colors.RESET} {0} is a single-file or merge plugin; form axes do not apply"
 
 [preset_name_reserved]
 zh = "  {Colors.BOLD_YELLOW}[!]{Colors.RESET} 形态名 '{0}' 是保留字（default = 回默认）"
@@ -1380,117 +1277,1638 @@ zh = """{Colors.BOLD_YELLOW}[!] {0}: 活动形态 '{1}' 已不在仓库中，当
 en = """{Colors.BOLD_YELLOW}[!] {0}: active form '{1}' is no longer in the repo; ~/.config/{0} is frozen, not redeployed{Colors.RESET}
     {Colors.BOLD_CYAN}Run `{Colors.RESET}{CLI_CMD} use {0} list{Colors.BOLD_CYAN}` to pick a new form{Colors.RESET}"""
 
-[preset_switcher_title]
-zh = "形态管理"
-en = "Form Management"
 
-[preset_switcher_hint]
-zh = "  {Colors.DARK_GRAY}[Enter/→] 进入右栏   [←/Esc] 返回左栏   [Tab] 双栏切换   [s] 保存   [i] 详情   [q] 退出{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[Enter/→] Enter Right   [←/Esc] Back to Left   [Tab] Switch Pane   [s] Save   [i] Details   [q] Quit{Colors.RESET}"
 
-[preset_switcher_hint_short]
-zh = "  {Colors.DARK_GRAY}[Enter/→] 进   [←] 退   [Tab] 切栏   [s] 存   [i] 详   [q] 退{Colors.RESET}"
-en = "  {Colors.DARK_GRAY}[Enter/→] Enter   [←] Back   [Tab] Switch   [s] Save   [i] Info   [q] Quit{Colors.RESET}"
 
-[preset_status_active]
-zh = "{Colors.BOLD_GREEN}●{Colors.RESET}"
-en = "{Colors.BOLD_GREEN}●{Colors.RESET}"
 
-[preset_prompt_save_name]
-zh = "▸ 新形态名称 (Esc 取消): "
-en = "▸ New form name (Esc to cancel): "
 
-[preset_prompt_delete_confirm]
-zh = "▸ 确认删除用户形态 '{0}'？[y/N]: "
-en = "▸ Delete user form '{0}'? [y/N]: "
 
-[preset_toast_applied]
-zh = "{Colors.BOLD_GREEN}[✓] 已应用 {0} 形态: {1}{Colors.RESET}"
-en = "{Colors.BOLD_GREEN}[✓] Applied {0} form: {1}{Colors.RESET}"
 
-[preset_toast_saved]
-zh = "{Colors.BOLD_GREEN}[✓] 已保存 {0} 用户形态: {1}{Colors.RESET}"
-en = "{Colors.BOLD_GREEN}[✓] Saved {0} user form: {1}{Colors.RESET}"
 
-[preset_toast_deleted]
-zh = "{Colors.BOLD_GREEN}[✓] 已删除 {0} 用户形态: {1}{Colors.RESET}"
-en = "{Colors.BOLD_GREEN}[✓] Deleted {0} user form: {1}{Colors.RESET}"
 
-[preset_info_source]
-zh = "源"
-en = "Source"
 
-[preset_info_files]
-zh = "包含文件"
-en = "Included Files"
 
-[preset_info_preserve]
-zh = "保留文件"
-en = "Preserved Files"
 
-[preset_info_none]
-zh = "(无)"
-en = "(none)"
-[preset_part_toast_applied]
-zh = "{Colors.BOLD_GREEN}[✓] 已切换 {0} 槽位 [{1}]: {2}{Colors.RESET}"
-en = "{Colors.BOLD_GREEN}[✓] Applied {0} slot [{1}]: {2}{Colors.RESET}"
 
-[preset_part_slot_label]
-zh = "槽位轴"
-en = "Part"
 
-[preset_part_target]
-zh = "目标"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[tui_needs_tty]
+zh = "TUI 需要交互终端；脚本里请直接用 nyxuri <动词>。"
+en = "The TUI needs an interactive terminal; in scripts use nyxuri <verb>."
+
+[tui_textual_missing]
+zh = "TUI 起不来：缺少 python-textual（{0}）。sudo pacman -S python-textual 后重试。"
+en = "TUI can't start: python-textual is missing ({0}). Install it with sudo pacman -S python-textual."
+
+[tui_textual_fallback]
+zh = "未找到 python-textual，留在命令行模式。交互面板需要它：sudo pacman -S python-textual"
+en = "python-textual not found — staying on the command line. The interactive panel needs it: sudo pacman -S python-textual"
+
+[tui_textual_install_prompt]
+zh = "▸ 未找到 python-textual（交互面板需要它）。现在就装？[Y/n]: "
+en = "▸ python-textual not found (the interactive panel needs it). Install it now? [Y/n]: "
+
+[tui_textual_installing]
+zh = """\n{Colors.BOLD_BLUE}:: 正在安装 python-textual…{Colors.RESET}"""
+en = """\n{Colors.BOLD_BLUE}:: Installing python-textual…{Colors.RESET}"""
+
+[tui_textual_install_failed]
+zh = "{Colors.BOLD_RED}[✗] python-textual 安装失败{Colors.RESET}"
+en = "{Colors.BOLD_RED}[✗] Failed to install python-textual{Colors.RESET}"
+
+[tui_cancelled]
+zh = "已取消"
+en = "cancelled"
+
+[tui_choice_cancel]
+zh = "取消"
+en = "Cancel"
+
+[tui_choice_install]
+zh = "安装并启用"
+en = "Install and enable"
+
+[tui_choice_off]
+zh = "停用"
+en = "Disable"
+
+[tui_ws_audit_synced]
+zh = "同步"
+en = "synced"
+
+[tui_ws_audit_drifted]
+zh = "偏离"
+en = "drifted"
+
+[tui_ws_audit_ghost]
+zh = "未纳管"
+en = "untracked"
+
+[tui_ws_origin_official]
+zh = "官方"
+en = "official"
+
+[tui_ws_origin_shell]
+zh = "Shell"
+en = "shell"
+
+[tui_ws_origin_third_party]
+zh = "第三方"
+en = "3rd-party"
+
+[tui_ws_empty]
+zh = "无匹配插件"
+en = "No matching plugins"
+
+[tui_ws_detail_runtime]
+zh = "运行时"
+en = "runtime"
+
+[tui_ws_detail_drifted]
+zh = "本地有改动"
+en = "local edits"
+
+[tui_ws_detail_ghost]
+zh = "已有未纳管目录"
+en = "untracked dir"
+
+[tui_keymap_title]
+zh = "快捷键"
+en = "Keys"
+
+[tui_km_move]
+zh = "选择"
+en = "select"
+
+[tui_km_jump]
+zh = "直选"
+en = "jump to item"
+
+[tui_km_confirm]
+zh = "确认"
+en = "confirm"
+
+[tui_km_quit]
+zh = "退出"
+en = "quit"
+
+[tui_km_back]
+zh = "返回"
+en = "back"
+
+[tui_km_lang]
+zh = "切换语言"
+en = "toggle language"
+
+[tui_km_tabs]
+zh = "切换标签"
+en = "switch tab"
+
+[tui_km_panes]
+zh = "切换栏"
+en = "switch pane"
+
+[tui_km_toggle]
+zh = "开 / 关"
+en = "toggle"
+
+[tui_km_enable]
+zh = "启用"
+en = "enable"
+
+[tui_km_disable]
+zh = "停用"
+en = "disable"
+
+[tui_km_form]
+zh = "切换形态"
+en = "switch form"
+
+[tui_km_info]
+zh = "详情"
+en = "details"
+
+[tui_km_filter]
+zh = "筛选"
+en = "filter"
+
+[tui_km_refresh]
+zh = "刷新校验"
+en = "refresh audit"
+
+[tui_km_check]
+zh = "勾选"
+en = "toggle"
+
+[tui_km_all]
+zh = "全选"
+en = "select all"
+
+[tui_km_none]
+zh = "清空"
+en = "select none"
+
+[tui_km_apply]
+zh = "应用 / 展开"
+en = "apply / expand"
+
+[tui_km_save]
+zh = "另存"
+en = "save as"
+
+[tui_km_edit]
+zh = "编辑"
+en = "edit"
+
+[tui_km_delete]
+zh = "删除"
+en = "delete"
+
+[tui_bind_form]
+zh = "形态"
+en = "form"
+
+[tui_bind_info]
+zh = "详情"
+en = "info"
+
+[tui_check_count]
+zh = "已选 {0}"
+en = "{0} selected"
+
+[tui_confirm_hint]
+zh = "←→|切换   ↵|确认   esc|返回"
+en = "←→|select   ↵|confirm   esc|back"
+
+[tui_confirm_scroll_hint]
+zh = "pgup/pgdn|滚动   ←→|切换   ↵|确认   esc|返回"
+en = "pgup/pgdn|scroll   ←→|select   ↵|confirm   esc|back"
+
+[tui_choose_hint]
+zh = "↵|确认   esc|返回"
+en = "↵|confirm   esc|back"
+
+[tui_choose_filter_hint]
+zh = "/|筛选   ↵|确认   esc|返回"
+en = "/|filter   ↵|confirm   esc|back"
+
+[tui_check_hint]
+zh = "space|勾选   ↵|确认   esc|返回"
+en = "space|toggle   ↵|confirm   esc|back"
+
+[tui_check_radio_hint]
+zh = "space|选择   ↵|确认   esc|返回"
+en = "space|pick   ↵|confirm   esc|back"
+
+[tui_text_hint]
+zh = "↵|提交   esc|返回"
+en = "↵|submit   esc|back"
+
+[tui_password_hint]
+zh = "↵|验证   esc|返回"
+en = "↵|verify   esc|back"
+
+[tui_loading_hint]
+zh = "esc|取消   ctrl+c|退出"
+en = "esc|cancel   ctrl+c|quit"
+
+[tui_task_running_hint]
+zh = "ctrl+c|中止"
+en = "ctrl+c|abort"
+
+[tui_task_done_hint]
+zh = "↑↓|滚动   ↵|返回"
+en = "↑↓|scroll   ↵|back"
+
+[tui_task_done_short_hint]
+zh = "↵|返回"
+en = "↵|back"
+
+[tui_forms_meta_files]
+zh = "{0}   {1} 文件"
+en = "{0}   {1} files"
+
+[tui_forms_need_user]
+zh = "官方形态只读"
+en = "Official forms are read-only"
+
+[tui_forms_select_user_first]
+zh = "请先在右侧选中用户形态"
+en = "Select a user form on the right first"
+
+[tui_step_on]
+zh = "启用 {0}"
+en = "Enable {0}"
+
+[tui_step_off]
+zh = "停用 {0}"
+en = "Disable {0}"
+
+[tui_on_closure]
+zh = "连带启用：{0}"
+en = "Also enables: {0}"
+
+[tui_on_packages]
+zh = "要先装这些包：{0}"
+en = "These packages get installed first: {0}"
+
+[tui_off_cascade]
+zh = "连带停用：{0}"
+en = "Also disables: {0}"
+
+[tui_choice_yes]
+zh = "是"
+en = "Yes"
+
+[tui_choice_no]
+zh = "否"
+en = "No"
+
+[tui_choice_confirm]
+zh = "确认"
+en = "Confirm"
+
+[tui_choice_delete]
+zh = "删除"
+en = "Delete"
+
+[tui_done]
+zh = "完成"
+en = "done"
+
+[tui_failed]
+zh = "没成功，原因见上面"
+en = "failed, see above"
+
+[tui_sudo_title]
+zh = "sudo"
+en = "sudo"
+
+[tui_sudo_prompt]
+zh = "输入密码"
+en = "Password"
+
+[tui_sudo_wrong]
+zh = "密码不对（剩 {0} 次）"
+en = "Wrong password ({0} left)"
+
+[tui_tail_failed]
+zh = "{0} 退出码 {1}"
+en = "{0} exited with {1}"
+
+[tui_step_doctor]
+zh = "{0} 的状态"
+en = "{0} status"
+
+[tui_step_doctor_all]
+zh = "系统诊断"
+en = "Diagnostics"
+
+[tui_step_bug]
+zh = "导出问题报告"
+en = "Export bug report"
+
+[tui_no_third_party]
+zh = "还没有第三方插件"
+en = "No third-party plugins yet"
+
+[tui_add_prompt]
+zh = "插件来源：git 地址或本地目录"
+en = "Plugin source: git URL or local directory"
+
+[tui_add_enable]
+zh = "装好后直接启用？"
+en = "Enable it right away?"
+
+[tui_step_add]
+zh = "添加 {0}"
+en = "Add {0}"
+
+[tui_remove_title]
+zh = "移除哪个插件"
+en = "Remove which plugin"
+
+[tui_step_remove]
+zh = "移除 {0}"
+en = "Remove {0}"
+
+[tui_update_plugin_title]
+zh = "更新哪个插件"
+en = "Update which plugin"
+
+[tui_step_update_plugin]
+zh = "更新 {0}"
+en = "Update {0}"
+
+[tui_forms_save_prompt]
+zh = "新形态的名字"
+en = "Name for the new form"
+
+[tui_forms_delete_body]
+zh = "删除 {0} 的形态 {1}，删了就没了"
+en = "Delete form {1} of {0}; this can't be undone"
+
+[tui_step_use]
+zh = "{0} 换成 {1}"
+en = "Switch {0} to {1}"
+
+[tui_step_save]
+zh = "{0} 存为 {1}"
+en = "Save {0} as {1}"
+
+[tui_step_edit]
+zh = "编辑 {0} / {1}"
+en = "Edit {0} / {1}"
+
+[tui_step_delete]
+zh = "删除 {0} / {1}"
+en = "Delete {0} / {1}"
+
+[tui_step_slot]
+zh = "{0} 槽位 {1} 换成 {2}"
+en = "Set {0} slot {1} to {2}"
+
+[tui_install_title]
+zh = "整装部署"
+en = "Full install"
+
+[tui_install_full]
+zh = "全部：依赖 + 配置"
+en = "Everything: dependencies + configs"
+
+[tui_install_config]
+zh = "只部署配置"
+en = "Configs only"
+
+[tui_step_self_update]
+zh = "更新 Nyxuri"
+en = "Update Nyxuri"
+
+[tui_self_update_restart]
+zh = "代码已更新，换新版本接着走"
+en = "Code updated; continuing on the new version"
+
+[tui_step_after_update]
+zh = "部署更新"
+en = "Deploy the update"
+
+[tui_step_deps]
+zh = "核心依赖"
+en = "Core dependencies"
+
+[tui_pkg_upgrade]
+zh = "全部升级"
+en = "Upgrade everything"
+
+[tui_pkg_none]
+zh = "什么都没找到"
+en = "Nothing found"
+
+[tui_pkg_remove]
+zh = "卸载"
+en = "Remove"
+
+[tui_pkg_info_step]
+zh = "{0} 详情"
+en = "{0} details"
+
+[tui_pkg_install_step]
+zh = "安装 {0}"
+en = "Install {0}"
+
+[tui_pkg_remove_step]
+zh = "卸载 {0}"
+en = "Remove {0}"
+
+[tui_pkg_remove_body]
+zh = "卸载 {0} 及其不再需要的依赖"
+en = "Remove {0} and the dependencies nothing else needs"
+
+[tui_pkg_upgrade_body]
+zh = "同步并升级整个系统"
+en = "Sync and upgrade the whole system"
+
+[tui_pkg_no_aur]
+zh = "AUR 包要先有 paru、yay 或 shelly"
+en = "AUR packages need paru, yay or shelly"
+
+[tui_shell_title]
+zh = "桌面外壳"
+en = "Desktop shell"
+
+[tui_shell_status]
+zh = "查看状态"
+en = "Status"
+
+[tui_shell_noctalia]
+zh = "切到 Noctalia"
+en = "Switch to Noctalia"
+
+[tui_shell_nyxuri]
+zh = "切到 Nyxuri Shell（实验）"
+en = "Switch to Nyxuri Shell (experimental)"
+
+[tui_shell_bin]
+zh = "指定 Nyxuri Shell 程序路径…"
+en = "Use a custom Nyxuri Shell binary…"
+
+[tui_shell_bin_prompt]
+zh = "Nyxuri Shell 程序路径"
+en = "Path to the Nyxuri Shell binary"
+
+[tui_shell_restart]
+zh = "重启外壳"
+en = "Restart the shell"
+
+[tui_clean_title]
+zh = "缓存清理"
+en = "Cache cleaner"
+
+[tui_snapshot_note]
+zh = "快照备注（可以留空）"
+en = "Snapshot note (optional)"
+
+[tui_snapshot_rollback_keep]
+zh = "回滚但保留现在的 __custom__ 文件"
+en = "Restore, keeping current __custom__ files"
+
+[tui_uninstall_title]
+zh = "卸载"
+en = "Uninstall"
+
+[tui_uninstall_pick]
+zh = "挑选要移除的内容"
+en = "Pick what to remove"
+
+[tui_uninstall_purge]
+zh = "全部清除（不留存档）"
+en = "Purge everything (no archive)"
+
+[tui_loading_deps]
+zh = "正在检查依赖…"
+en = "Checking dependencies…"
+
+[tui_loading_pkg]
+zh = "正在搜索软件包…"
+en = "Searching packages…"
+
+[tui_loading_installed]
+zh = "正在读取已安装包…"
+en = "Loading installed packages…"
+
+[tui_sudo_verifying]
+zh = "正在验证密码…"
+en = "Verifying password…"
+
+[tui_sudo_aborted]
+zh = "sudo 提权已取消或失败"
+en = "sudo authentication cancelled or failed"
+
+[tui_text_empty]
+zh = "不能为空"
+en = "Required"
+
+[tui_detail_privilege]
+zh = "需 root"
+en = "root"
+
+[tui_add_off_hint]
+zh = "已装好（默认停用）；可在「插件工坊」启用"
+en = "Installed disabled; enable in Plugin workshop"
+
+[tui_update_disabled_hint]
+zh = "已更新（当前停用）；可在「插件工坊」启用"
+en = "Updated (disabled); enable in Plugin workshop"
+
+[tui_audit_drifted_hint]
+zh = "[!] Drifted = 存在你的改动，更新会原样保留"
+en = "[!] Drifted = your changes are present; updates keep them"
+
+[tui_audit_ghost_hint]
+zh = "[✗] Ghost = 未登记但目录存在；可在「插件工坊」启用收编"
+en = "[✗] Ghost = untracked live dir; enable in Plugin workshop to adopt"
+
+[tui_forms_edit_apply]
+zh = "已关闭编辑器。立即应用对 {0} / {1} 的修改？"
+en = "Editor closed. Apply edits to {0} / {1} now?"
+
+[tui_self_update_uptodate]
+zh = "当前已是最新版本"
+en = "Already up to date"
+
+[tui_filter_placeholder]
+zh = "筛选…"
+en = "Filter…"
+
+[tui_pkg_none_filtered]
+zh = "没有匹配过滤条件的项目"
+en = "No items match the filter"
+
+[tui_loading_components]
+zh = "正在扫描系统组件…"
+en = "Scanning system components…"
+
+[tui_loading_update]
+zh = "正在检查更新…"
+en = "Checking for updates…"
+
+[tui_preflight_title]
+zh = "确认部署清单"
+en = "Confirm installation"
+
+[tui_preflight_body]
+zh = "按以上清单开始部署？"
+en = "Proceed with this installation?"
+
+[tui_preflight_start]
+zh = "开始部署"
+en = "Start install"
+
+[tui_preflight_configs]
+zh = "配置插件：{0} 项（{1}）"
+en = "Plugins: {0} ({1})"
+
+[tui_preflight_wallpapers]
+zh = "壁纸包：下载并挂载视频壁纸"
+en = "Wallpapers: download & mount pack"
+
+[tui_preflight_deps]
+zh = "系统依赖：检查并安装缺失软件包"
+en = "Dependencies: check & install missing packages"
+
+[tui_preflight_backup]
+zh = "安全快照：写入前备份当前配置"
+en = "Snapshot: back up current configs first"
+
+[tui_preflight_sudo]
+zh = "权限验证：下一步将请求一次 sudo 密码"
+en = "Privileges: sudo password required next"
+
+[tui_phase_deps]
+zh = "系统依赖"
+en = "System dependencies"
+
+[tui_phase_snapshot]
+zh = "配置快照"
+en = "Configuration snapshot"
+
+[tui_phase_plugins]
+zh = "部署插件 ({0})"
+en = "Deploying plugins ({0})"
+
+[tui_phase_upgrade]
+zh = "更新配置 ({0})"
+en = "Updating configs ({0})"
+
+[tui_phase_hooks]
+zh = "用户钩子"
+en = "User hooks"
+
+[tui_phase_packages]
+zh = "系统软件包"
+en = "System packages"
+
+[tui_phase_unit]
+zh = "插件事务"
+en = "Plugin transaction"
+
+[tui_step_checking_deps]
+zh = "检查核心依赖"
+en = "Checking core dependencies"
+
+[tui_step_deps_ready]
+zh = "所有核心依赖已就绪"
+en = "All core dependencies ready"
+
+[tui_step_deps_installed]
+zh = "已安装 {0} 个依赖包"
+en = "Installed {0} package(s)"
+
+[tui_step_deps_failed]
+zh = "部分依赖安装失败"
+en = "Dependency install failed"
+
+[tui_step_snapshot_creating]
+zh = "创建配置快照"
+en = "Creating snapshot"
+
+[tui_step_snapshot_saved]
+zh = "已保存快照"
+en = "Snapshot saved"
+
+[tui_step_snapshot_skipped]
+zh = "未生成快照"
+en = "No snapshot created"
+
+[tui_step_user_hooks_ok]
+zh = "用户钩子执行完毕"
+en = "User hooks finished"
+
+[tui_step_user_hooks_warn]
+zh = "部分用户钩子需要注意"
+en = "Some user hooks reported notices"
+
+[tui_off_runtime_body]
+zh = "停用 {0}？"
+en = "Disable {0}?"
+
+[tui_off_hook_only_body]
+zh = "停用 {0}？"
+en = "Disable {0}?"
+
+[tui_off_merge_body]
+zh = "从 {1} 撤回 {0} 的受管文件？"
+en = "Withdraw {0} files from {1}?"
+
+[tui_off_config_body]
+zh = "停用 {0} 并清理 {1}？（__custom__ 保留）"
+en = "Disable {0} and clear {1}? (__custom__ kept)"
+
+[tui_kv_type]
+zh = "单元类型"
+en = "Type"
+
+[tui_kv_target]
+zh = "目标路径"
 en = "Target"
 
-[preset_part_desc]
-zh = "说明"
-en = "Desc"
+[tui_kv_form]
+zh = "当前形态"
+en = "Form"
 
-[preset_part_variants]
-zh = "选项"
-en = "Options"
+[tui_kv_vault]
+zh = "存档位置"
+en = "Vault"
 
-[preset_part_active]
-zh = "当前"
-en = "Active"
+[tui_kv_configs]
+zh = "配置插件"
+en = "Configs"
 
-[preset_part_status_active]
-zh = "生效中"
-en = "Active"
+[tui_kv_wallpapers]
+zh = "壁纸资产"
+en = "Wallpapers"
 
-[preset_part_status_inactive]
-zh = "未生效"
-en = "Inactive"
+[tui_kv_deps]
+zh = "系统依赖"
+en = "System Deps"
 
-[menu_opt_workshop]
-zh = "插件（开关 / 对账）"
-en = "Plugins (switch / audit)"
+[tui_kv_next]
+zh = "下一步"
+en = "Next"
 
-[menu_group_plugins]
-zh = "── 插件 ──"
-en = "── Plugins ──"
+[tui_type_runtime]
+zh = "运行时单元（无磁盘配置文件）"
+en = "runtime unit (no config files on disk)"
 
-[workshop_title]
-zh = "插件 — 账本投影 · 单一事务路径"
-en = "Plugins — ledger projection · single transaction path"
+[tui_type_hook_only]
+zh = "纯钩子单元（无配置目录）"
+en = "hook-only unit (no config directory)"
 
-[workshop_left_header]
-zh = "插件 (状态)"
-en = "Plugin (state)"
+[tui_type_merge]
+zh = "共享合并单元（仅管理清单文件）"
+en = "merge unit (shared living area)"
 
-[workshop_right_header]
-zh = "详情"
-en = "Details"
+[tui_type_config]
+zh = "配置目录单元"
+en = "config unit"
 
-[workshop_hint]
-zh = "[↑/↓] 选择  [o] 启用  [f] 停用  [r] 刷新对账  [q] 返回"
-en = "[↑/↓] Select  [o] On  [f] Off  [r] Refresh audit  [q] Back"
+[tui_deployed_files]
+zh = "{0} 个受管文件"
+en = "{0} managed file(s)"
 
-[workshop_back_hint]
-zh = "按任意键返回插件"
-en = "Press any key to return to the bench"
+[tui_summary_ok]
+zh = "部署完成"
+en = "Installation complete"
 
-[workshop_confirm_off]
-zh = "停用该插件?（自定义文件收存，实机抹白）[y/N] "
-en = "Disable this plugin? (customs to Archive, living area wiped) [y/N] "
+[tui_summary_noop]
+zh = "未重部署（选中插件均已启用）"
+en = "No configs redeployed (already enabled)"
+
+[tui_self_update_uptodate_diffs]
+zh = "仓库已是最新，但检测到 {0} 个已启用插件与本地模板存在差异。是否同步配置？"
+en = "Repository is up to date, but {0} enabled plugin(s) differ from templates. Sync configs now?"
+
+[tui_choice_sync_configs]
+zh = "同步配置"
+en = "Sync configs"
+
+[tui_summary_update_ok]
+zh = "更新部署完成"
+en = "Update complete"
+
+[tui_summary_failed]
+zh = "部署未完全成功"
+en = "Installation incomplete"
+
+[tui_summary_next_hint]
+zh = "启动桌面 {0}   诊断 nyxuri doctor"
+en = "Start {0}   Check nyxuri doctor"
+
+[tui_snapshot_none]
+zh = "还没有任何快照"
+en = "No snapshots found"
+
+[tui_upgrade_ask_title]
+zh = "更新后如何部署配置"
+en = "Deploy updated configs"
+
+[tui_upgrade_diff_title]
+zh = "配置差异预览"
+en = "Config diff"
+
+[tui_upgrade_no_diff]
+zh = "本地配置与最新模板没有差异"
+en = "No differences between live configs and templates"
+
+[tui_step_diff]
+zh = "配置差异"
+en = "Config diff"
+
+[tui_update_uptodate]
+zh = "{0} 已是最新"
+en = "{0} is already up to date"
+
+[tui_update_diff_confirm]
+zh = "应用 {0} 的以上更新？"
+en = "Apply these updates to {0}?"
+
+[tui_choice_apply]
+zh = "应用更新"
+en = "Apply update"
+
+[tui_remove_confirm]
+zh = "移除第三方插件 {0}？（会先停用；非纯净 git 目录会备份到 trash）"
+en = "Remove third-party plugin {0}? (Disables first; non-pristine dirs are backed up)"
+
+[support_community]
+zh = "社区玩具"
+en = "community toy"
+
+[support_experimental]
+zh = "实验"
+en = "experimental"
+
+[master_note_backup]
+zh = "写入前自动给当前 ~/.config 留一份快照"
+en = "Saves a snapshot of your current ~/.config before writing"
+
+[tui_check_mixed_hint]
+zh = "space|勾选   ↵|确认   esc|返回"
+en = "space|toggle   ↵|confirm   esc|back"
+
+[tui_welcome_express]
+zh = "推荐安装"
+en = "Recommended"
+
+[tui_welcome_custom]
+zh = "自选组件"
+en = "Custom"
+
+[tui_welcome_skip]
+zh = "跳过"
+en = "Skip"
+
+[tui_welcome_hint]
+zh = "L|EN   q|退出"
+en = "L|中文   q|quit"
+
+[tui_welcome_done_title]
+zh = "准备就绪"
+en = "All set"
+
+[tui_welcome_done_body]
+zh = "配置已就绪。"
+en = "Configs are ready."
+
+[tui_welcome_go_panel]
+zh = "进入面板"
+en = "Open panel"
+
+[tui_welcome_exit]
+zh = "退出"
+en = "Exit"
+
+[tui_install_body]
+zh = "全部会同时装包；仅配置跳过 pacman。"
+en = "Full installs packages too; configs only skips pacman."
+
+[tui_preflight_aur]
+zh = "AUR 助手：将从官方源引导安装 paru"
+en = "AUR helper: will bootstrap paru from official repos"
+
+[tui_preflight_mpvpaper]
+zh = "检测到旧版 mpvpaper ({0})，是否一并升级 mpvpaper-git 修复内存泄漏？"
+en = "mpvpaper {0} has a known memory leak — upgrade to mpvpaper-git too?"
+
+[tui_preflight_mpvpaper_yes]
+zh = "一并升级 mpvpaper-git"
+en = "Include mpvpaper-git upgrade"
+
+[tui_preflight_skip_pkg]
+zh = "仅写配置：本次跳过系统与插件装包"
+en = "Configs only: skipping all package installs"
+
+[tui_shell_body]
+zh = "Noctalia 为主力外壳；Nyxuri Shell 为实验版。"
+en = "Noctalia is default; Nyxuri Shell is experimental."
+
+[tui_update_system_title]
+zh = "系统包管理更新"
+en = "System package update"
+
+[tui_update_system_avail]
+zh = "检测到新版本：{0} → {1}。请使用 pacman 更新：sudo pacman -Syu nyxuri-git"
+en = "Update available: {0} → {1}. Run: sudo pacman -Syu nyxuri-git"
+
+[tui_update_system_none]
+zh = "当前为系统包模式（{0}），由 pacman 管理更新。"
+en = "System package mode ({0}): updates are managed by pacman."
+
+[tui_update_preview_head]
+zh = "上游有新版本：{0} → {1}（{2} 个提交）"
+en = "Upstream update: {0} → {1} ({2} commit(s))"
+
+[tui_update_affected]
+zh = "影响已启用插件：{0}"
+en = "Affects enabled plugins: {0}"
+
+[tui_update_unaffected]
+zh = "未改动当前已启用的插件蓝图"
+en = "No changes to your currently enabled plugin blueprints"
+
+[tui_update_dirty_repo]
+zh = "本地开发仓库存在未提交改动，已阻止自动拉取（请先处理工作区）。"
+en = "Local repo has uncommitted changes; pull skipped."
+
+[tui_update_dirty_cache]
+zh = "注意：本地缓存存在未提交修改，拉取将重置这些改动。"
+en = "Note: local cache has uncommitted edits that pulling will reset."
+
+[tui_update_confirm_body]
+zh = "拉取以上更新并切换到新版本继续？"
+en = "Pull these updates and continue on the new version?"
+
+[tui_upgrade_body_changed]
+zh = "代码已更新，共有 {0} 个已启用插件的模板与本地存在差异。"
+en = "Code updated. {0} enabled plugin(s) differ from the new templates."
+
+[tui_upgrade_body_clean]
+zh = "代码已更新，已启用插件模板与本地完全一致。"
+en = "Code updated. All enabled plugin templates match local files."
+
+[tui_upgrade_apply_opt]
+zh = "同步有更新的插件…"
+en = "Sync updated plugins…"
+
+[tui_upgrade_diff_opt]
+zh = "查看彩色差异（仅已启用插件）"
+en = "View colored diff (enabled plugins)"
+
+[tui_upgrade_skip_opt]
+zh = "暂不同步，回到控制台"
+en = "Skip for now"
+
+[tui_upgrade_group_changed]
+zh = "已启用 模板有差异"
+en = "Enabled Changed"
+
+[tui_upgrade_group_other]
+zh = "── 其他可用插件 ──"
+en = "── Other plugins ──"
+
+[tui_upgrade_tag_drifted]
+zh = "[已启用 含本地改动]"
+en = "[enabled local edits kept]"
+
+[tui_upgrade_tag_updated]
+zh = "[已启用 模板有更新]"
+en = "[enabled updated]"
+
+[tui_upgrade_new_deps]
+zh = "本次更新引入新核心依赖：{0}（确认后一并安装）"
+en = "New core dependencies: {0} (installed together)"
+
+[tui_upgrade_select_title]
+zh = "选择要同步的插件"
+en = "Select plugins to sync"
+
+[tui_ws_no_forms]
+zh = "{0} 没有可切换的形态轴"
+en = "{0} has no switchable form axes"
+
+[preset_src_official]
+zh = "官方"
+en = "official"
+
+[preset_src_user]
+zh = "用户"
+en = "user"
+
+[tui_nav_overview]
+zh = "概览"
+en = "Home"
+
+[tui_nav_plugins]
+zh = "插件"
+en = "Plugins"
+
+[tui_nav_forms]
+zh = "形态"
+en = "Forms"
+
+[tui_nav_system]
+zh = "系统"
+en = "System"
+
+[tui_foot_plugins]
+zh = "/ 筛选   ?"
+en = "/ filter   ?"
+
+[tui_foot_forms]
+zh = "s 另存   ?"
+en = "s save   ?"
+
+[tui_foot_forms_user]
+zh = "↵ 应用   e 编辑   x 删除   s 另存   ?"
+en = "↵ apply   e edit   x delete   s save   ?"
+
+[tui_foot_forms_slot]
+zh = "↵ 展开   s 另存   ?"
+en = "↵ expand   s save   ?"
+
+[tui_foot_forms_apply]
+zh = "↵ 应用   s 另存   ?"
+en = "↵ apply   s save   ?"
+
+[tui_foot_system]
+zh = "c 新建   r 回滚   x 删除   ?"
+en = "c new   r restore   x delete   ?"
+
+[tui_foot_sys_snap]
+zh = "c 新建   r 回滚   x 删除   ?"
+en = "c new   r restore   x delete   ?"
+
+[tui_foot_sys_snap_empty]
+zh = "c 新建   ?"
+en = "c new   ?"
+
+[tui_foot_sys_deps]
+zh = "space 勾选   ↵ 安装   ?"
+en = "space toggle   ↵ install   ?"
+
+[tui_foot_sys_pkg]
+zh = "v 切换   / 搜索   i 详情   U 升级   ?"
+en = "v mode   / search   i info   U upgrade   ?"
+
+[tui_foot_sys_clean]
+zh = "space 勾选   ↵ 清理   n 预览   r 刷新   ?"
+en = "space toggle   ↵ clean   n dry run   r refresh   ?"
+
+[tui_foot_sys_doctor]
+zh = "r 复检   ↵/f 完整   b 报告   ?"
+en = "r recheck   ↵/f full   b report   ?"
+
+[tui_foot_sys_uninstall]
+zh = "↵ 选择   ?"
+en = "↵ select   ?"
+
+[tui_ov_theme]
+zh = "主题"
+en = "Theme"
+
+[tui_ov_shell]
+zh = "外壳"
+en = "Shell"
+
+[tui_ov_lang]
+zh = "语言"
+en = "Lang"
+
+[tui_ov_update]
+zh = "更新"
+en = "Update"
+
+[tui_ov_install]
+zh = "安装"
+en = "Install"
+
+[tui_ov_doctor]
+zh = "诊断"
+en = "Doctor"
+
+[tui_theme_val_dark]
+zh = "暗"
+en = "dark"
+
+[tui_theme_val_light]
+zh = "亮"
+en = "light"
+
+[tui_switching]
+zh = "切换中"
+en = "switching"
+
+[tui_auditing]
+zh = "校验中"
+en = "checking"
+
+[tui_toast_on]
+zh = "{0} 已启用"
+en = "{0} on"
+
+[tui_env_nonarch]
+zh = "非 Arch"
+en = "non-Arch"
+
+[tui_env_existing]
+zh = "已有 {0}"
+en = "found {0}"
+
+[tui_flt_all]
+zh = "全部"
+en = "All"
+
+[tui_flt_on]
+zh = "启用"
+en = "On"
+
+[tui_flt_attention]
+zh = "偏离"
+en = "Drift"
+
+[tui_ws_group_apps]
+zh = "应用"
+en = "apps"
+
+[tui_insp_path]
+zh = "路径"
+en = "path"
+
+[tui_insp_form]
+zh = "形态"
+en = "form"
+
+[tui_insp_pkg]
+zh = "软件"
+en = "pkg"
+
+[tui_insp_dep]
+zh = "依赖"
+en = "needs"
+
+[tui_insp_state]
+zh = "状态"
+en = "state"
+
+[tui_ws_act_on]
+zh = "启用"
+en = "on"
+
+[tui_ws_act_off]
+zh = "停用"
+en = "off"
+
+[tui_ws_act_update]
+zh = "更新"
+en = "update"
+
+[tui_ws_act_remove]
+zh = "移除"
+en = "remove"
+
+[tui_ws_not_third_party]
+zh = "仅第三方插件支持"
+en = "Third-party plugins only"
+
+[tui_sys_snap]
+zh = "快照"
+en = "Snapshots"
+
+[tui_sys_deps]
+zh = "依赖"
+en = "Deps"
+
+[tui_sys_pkg]
+zh = "软件"
+en = "Packages"
+
+[tui_sys_clean]
+zh = "清理"
+en = "Clean"
+
+[tui_sys_doctor]
+zh = "诊断"
+en = "Doctor"
+
+[tui_sys_uninstall]
+zh = "卸载"
+en = "Uninstall"
+
+[tui_snap_count]
+zh = "{0} 项"
+en = "{0} items"
+
+[tui_deps_meta]
+zh = "缺失 {0}   已选 {1}"
+en = "{0} missing   {1} selected"
+
+[tui_deps_all_ok]
+zh = "核心依赖都已就绪"
+en = "All core deps installed"
+
+[tui_pkg_mode_search]
+zh = "搜索"
+en = "Search"
+
+[tui_pkg_mode_installed]
+zh = "已装"
+en = "Installed"
+
+[tui_pkg_search_ph]
+zh = "搜索软件包…"
+en = "Search packages…"
+
+[tui_pkg_search_idle]
+zh = "输入关键词回车搜索"
+en = "Type a query and press Enter"
+
+[tui_pkg_count_meta]
+zh = "{0} 项"
+en = "{0} items"
+
+[tui_clean_empty]
+zh = "无可清理项"
+en = "Nothing to clean"
+
+[tui_clean_total]
+zh = "已选 {0}"
+en = "{0} selected"
+
+[tui_doc_plugins]
+zh = "插件"
+en = "Plugins"
+
+[tui_doc_summary_drifted]
+zh = "{0} 偏离"
+en = "{0} drifted"
+
+[tui_doc_summary_ghost]
+zh = "{0} 未纳管"
+en = "{0} untracked"
+
+[tui_forms_forms_label]
+zh = "形态"
+en = "forms"
+
+[tui_forms_slots_label]
+zh = "槽位"
+en = "slots"
+
+[tui_forms_only_default]
+zh = "只有默认形态，按 s 另存当前配置"
+en = "Only the default form — press s to save current config"
+
+[tui_uninstall_note]
+zh = "__custom__ 文件默认保留。"
+en = "__custom__ files are kept by default."
+
+[tui_uninstall_pick_desc]
+zh = "按项勾选要卸载的配置与组件，会先归档。"
+en = "Choose specific configs and components to remove (archived first)."
+
+[tui_uninstall_purge_desc]
+zh = "彻底移除全部 Nyxuri 状态与配置，不留存档。"
+en = "Remove all Nyxuri state and configs permanently without archiving."
+
+[tui_km_pages]
+zh = "切换页面"
+en = "switch page"
+
+[tui_km_third]
+zh = "添加 / 更新 / 移除第三方"
+en = "add / update / remove 3rd"
+
+[tui_km_snap]
+zh = "新建 / 回滚 / 删除"
+en = "new / restore / delete"
+
+[tui_km_pkg]
+zh = "切换 / 筛选或搜索 / 详情 / 升级"
+en = "mode / filter or search / info / upgrade"
+
+[tui_km_clean]
+zh = "预览 / 刷新"
+en = "dry run / refresh"
+
+[tui_km_doctor]
+zh = "复检 / 完整 / 导出报告"
+en = "recheck / full / bug report"
+
+[tui_km_deps_action]
+zh = "勾选 / 安装选中"
+en = "toggle / install selected"
+
+[tui_km_clean_action]
+zh = "勾选 / 清理选中"
+en = "toggle / clean selected"
+
+[tui_attention_empty]
+zh = "全部同步，无偏离插件"
+en = "All synced, no drifted plugins"
+
+[tui_clean_none_selected]
+zh = "请先勾选要清理的项目"
+en = "Select at least one item to clean"
+
+[tui_deps_none_selected]
+zh = "请先勾选缺失依赖"
+en = "Select at least one missing dependency"
+
+[tui_pkg_empty_query]
+zh = "请输入搜索关键词"
+en = "Enter a search query"
+
+[tui_clean_confirm_body]
+zh = "清理选中的 {0} 项（约 {1}）？"
+en = "Clean {0} selected item(s) (~{1})?"
+
+[tui_choice_clean]
+zh = "清理"
+en = "Clean"
+
+[tui_snap_rollback_confirm]
+zh = "将配置回滚到 {0}？（会先自动创建安全快照）"
+en = "Restore configs from {0}? (Creates a safety snapshot first)"
+
+[tui_choice_restore]
+zh = "回滚"
+en = "Restore"
+
+[tui_choice_restore_keep]
+zh = "保留 __custom__ 回滚"
+en = "Restore (keep __custom__)"
+
+[tui_pkg_filter_ph]
+zh = "筛选已安装包…"
+en = "Filter installed…"
+
+[cli_repo_none]
+zh = "当前未配置任何插件仓库"
+en = "No plugin repositories configured"
+
+[cli_repo_none_enabled]
+zh = "当前没有已启用的插件仓库（可执行 nyxuri repo enable <slug>）"
+en = "No plugin repositories are enabled (run nyxuri repo enable <slug>)"
+
+[cli_repo_state_enabled]
+zh = "enabled"
+en = "enabled"
+
+[cli_repo_state_disabled]
+zh = "disabled"
+en = "disabled"
+
+[cli_repo_official_badge]
+zh = "社区预设"
+en = "community preset"
+
+[cli_repo_added]
+zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 已添加插件仓库: {0}（{1}）"
+en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Repository added: {0} ({1})"
+
+[cli_repo_updated]
+zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 已更新插件仓库: {0}"
+en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Repository updated: {0}"
+
+[cli_repo_removed]
+zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 已移除插件仓库: {0}（已安装插件保留）"
+en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Repository removed: {0} (installed plugins kept)"
+
+[cli_repo_enabled]
+zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 已启用插件仓库: {0}"
+en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Repository enabled: {0}"
+
+[cli_repo_disabled]
+zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 已禁用插件仓库: {0}"
+en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Repository disabled: {0}"
+
+[cli_repo_unknown]
+zh = "{Colors.BOLD_RED}[✗]{Colors.RESET} 未知插件仓库: {0}"
+en = "{Colors.BOLD_RED}[✗]{Colors.RESET} Unknown repository: {0}"
+
+[cli_repo_error]
+zh = "{Colors.BOLD_RED}[✗]{Colors.RESET} 仓库操作失败: {0}"
+en = "{Colors.BOLD_RED}[✗]{Colors.RESET} Repository error: {0}"
+
+[cli_repo_refresh_done]
+zh = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} 已同步仓库: {0}"
+en = "{Colors.BOLD_GREEN}[✓]{Colors.RESET} Synced repository: {0}"
+
+[cli_repo_refresh_fresh]
+zh = "{Colors.DIM}[=]{Colors.RESET} 仓库缓存仍新鲜: {0}（加 --force 强制刷新）"
+en = "{Colors.DIM}[=]{Colors.RESET} Repository cache still fresh: {0} (pass --force to refresh)"
+
+[cli_repo_refresh_failed]
+zh = "{Colors.BOLD_RED}[✗]{Colors.RESET} 同步仓库 {0} 失败: {1}"
+en = "{Colors.BOLD_RED}[✗]{Colors.RESET} Failed to sync repository {0}: {1}"
+
+[cli_repo_browse_empty]
+zh = "当前筛选下未找到可用插件（若仓库尚未缓存，请先执行 nyxuri repo refresh）"
+en = "No plugins found in cached repositories (run nyxuri repo refresh if not synced yet)"
+
+[cli_update_none_third_party]
+zh = "当前未安装任何第三方插件"
+en = "No third-party plugins installed"
+
+[cli_update_local_only]
+zh = "本地目录安装（无 git 传输），需移除后重新添加"
+en = "local directory install (no git transport); remove and re-add to refresh"
+
+[cli_update_available]
+zh = "有可用更新 ({0})"
+en = "update available ({0})"
+
+[cli_confirm_update_all]
+zh = "确认更新所有受 git 管理的第三方插件吗？"
+en = "Update all git-managed third-party plugins?"
+
+[tui_flt_browse]
+zh = "浏览"
+en = "Browse"
+
+[tui_flt_repos]
+zh = "仓库"
+en = "Repos"
+
+[tui_insp_origin]
+zh = "来源"
+en = "origin"
+
+[tui_insp_repo]
+zh = "仓库"
+en = "repo"
+
+[tui_insp_url]
+zh = "地址"
+en = "url"
+
+[tui_insp_ref]
+zh = "分支"
+en = "ref"
+
+[tui_insp_sync]
+zh = "同步"
+en = "sync"
+
+[tui_insp_plugins]
+zh = "插件"
+en = "items"
+
+[tui_insp_version]
+zh = "版本"
+en = "ver"
+
+[tui_insp_author]
+zh = "作者"
+en = "author"
+
+[tui_insp_update]
+zh = "更新"
+en = "update"
+
+[tui_browse_empty]
+zh = "当前筛选下未找到可用插件（按 r 同步已启用仓库）"
+en = "No plugins found in cached repositories (press r to sync enabled repos)"
+
+[tui_browse_no_repos]
+zh = "暂无已启用的插件仓库，切换到「仓库」启用或添加"
+en = "No enabled repositories — switch to Repos to enable or add one"
+
+[tui_browse_installed]
+zh = "已安装"
+en = "installed"
+
+[tui_browse_incompatible]
+zh = "不兼容"
+en = "incompatible"
+
+[tui_browse_external]
+zh = "外链"
+en = "external"
+
+[tui_repo_empty]
+zh = "当前未配置任何插件仓库（按 a 添加，或按 o 恢复社区仓库）"
+en = "No repositories configured (press a to add, or o to restore community repo)"
+
+[tui_repo_official]
+zh = "社区预设"
+en = "community preset"
+
+[tui_repo_never_synced]
+zh = "未同步"
+en = "never"
+
+[tui_repo_local]
+zh = "本地目录"
+en = "local dir"
+
+[tui_repo_cached_count]
+zh = "{0} 个（已装 {1}）"
+en = "{0} ({1} installed)"
+
+[tui_repo_local_only]
+zh = "本地"
+en = "local"
+
+[tui_repo_dirty]
+zh = "有改动"
+en = "dirty"
+
+[tui_ws_act_install]
+zh = "安装"
+en = "install"
+
+[tui_ws_act_check]
+zh = "检查"
+en = "check"
+
+[tui_ws_act_restore_official]
+zh = "恢复社区仓库"
+en = "restore community repo"
+
+[tui_add_repo_title]
+zh = "添加插件仓库"
+en = "Add repository"
+
+[tui_edit_repo_title]
+zh = "编辑仓库 {0}"
+en = "Edit repository {0}"
+
+[tui_repo_slug]
+zh = "标识"
+en = "slug"
+
+[tui_repo_name]
+zh = "名称"
+en = "name"
+
+[tui_repo_url]
+zh = "地址"
+en = "url"
+
+[tui_repo_ref]
+zh = "分支"
+en = "ref"
+
+[tui_repo_enabled]
+zh = "启用"
+en = "enabled"
+
+[tui_repo_form_hint]
+zh = "tab|切换   ctrl+e|启停   ↵|保存   esc|取消"
+en = "tab|next   ctrl+e|toggle   ↵|save   esc|cancel"
+
+[tui_repo_edit_hint]
+zh = "tab|切换   ↵|保存   esc|取消"
+en = "tab|next   ↵|save   esc|cancel"
+
+[tui_repo_invalid_slug]
+zh = "标识仅支持 1-32 位小写字母、数字与连字符"
+en = "Slug must be 1-32 lowercase letters, digits, or hyphens"
+
+[tui_repo_url_required]
+zh = "请填写 Git 地址或本地目录路径"
+en = "Repository URL or local path is required"
+
+[tui_repo_remove_confirm]
+zh = "移除插件仓库「{0}」？（已安装插件保留）"
+en = "Remove repository '{0}'? (Installed plugins are kept)"
+
+[tui_repo_sync_title]
+zh = "同步仓库 {0}"
+en = "Sync repository {0}"
+
+[tui_repo_sync_all_title]
+zh = "同步已启用仓库"
+en = "Sync enabled repositories"
+
+[tui_repo_sync_none]
+zh = "没有已启用的插件仓库"
+en = "No enabled repositories"
+
+[tui_repo_restored_official]
+zh = "已恢复社区预设仓库（默认禁用）"
+en = "Restored community preset repository (disabled)"
+
+[tui_repo_toggle_failed]
+zh = "切换仓库状态失败"
+en = "Failed to toggle repository"
+
+[tui_update_check_title]
+zh = "检查插件更新"
+en = "Checking plugin updates"
+
+[tui_update_check_none]
+zh = "所有第三方插件均为最新"
+en = "All third-party plugins are up to date"
+
+[tui_update_check_found]
+zh = "发现 {0} 个可用更新"
+en = "{0} update(s) available"
+
+[tui_update_all_title]
+zh = "更新全部第三方插件"
+en = "Update all third-party plugins"
+
+[tui_update_all_confirm]
+zh = "更新所有受 git 管理的第三方插件？"
+en = "Update all git-managed third-party plugins?"
+
+[tui_update_available_short]
+zh = "有更新 ({0})"
+en = "update ({0})"
+
+[tui_update_status_ok]
+zh = "已是最新"
+en = "up to date"
+
+[tui_update_status_updated]
+zh = "已更新"
+en = "updated"
+
+[tui_update_status_skipped]
+zh = "已跳过（本地目录）"
+en = "skipped (local)"
+
+[tui_add_ref_prompt]
+zh = "可选分支或标签（留空使用默认）"
+en = "Optional branch or tag (blank for default)"
+
+[tui_foot_browse]
+zh = "/ 筛选   i 手动   r 同步   ?"
+en = "/ filter   i manual   r sync   ?"
+
+[tui_foot_repos]
+zh = "space 启停   a 添加   e 编辑   x 移除   r 同步   R 全同步   / 筛选   ?"
+en = "space toggle   a add   e edit   x remove   r sync   R all   / filter   ?"
+
+[tui_km_browse]
+zh = "安装 / 手动 / 同步 / 恢复社区仓库"
+en = "install / manual / sync / restore community repo"
+
+[tui_km_repos]
+zh = "启停 / 添加 / 编辑 / 移除 / 同步 / 全同步"
+en = "toggle / add / edit / remove / sync / all"

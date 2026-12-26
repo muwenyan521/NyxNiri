@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
 # ==============================================================================
-# Nyxuri — One-Time Bootstrap (KM5)
 # Fetches/refreshes the repository into the local cache, verifies tree
 # completeness, then hands off to the dedicated CLI launcher (nyxuri/launcher.sh).
 # This script takes no arguments and is not a general-purpose entry point:
@@ -10,7 +9,6 @@
 
 set -euo pipefail
 
-# --- ANSI palette (mirrors nyxuri/core.py:Colors; single source of style) ---
 RED=$'\033[1;31m'; GRN=$'\033[1;32m'; YEL=$'\033[1;33m'; BLU=$'\033[1;34m'; OFF=$'\033[0m'
 
 # --- Bilingual helper: bootstrap runs before Python i18n, so sniff $LANG/$LC_ALL ---
@@ -19,7 +17,6 @@ _lang_is_zh() { local _src="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"; [[ "${_src,,}
 say() { if _lang_is_zh; then printf '%s' "$1"; else printf '%s' "${2:-$1}"; fi; }
 
 CACHE_DIR="$HOME/.cache/nyxuri"
-BOOTSTRAP_URL="https://raw.githubusercontent.com/ech678/Nyxuri/main/install.sh"
 
 # Normalize XDG variables to prevent sandboxes (e.g. HOME=$(mktemp -d)) from leaking into the host
 if [ -n "${XDG_STATE_HOME:-}" ] && [[ "$XDG_STATE_HOME" != "$HOME/"* ]]; then
@@ -32,21 +29,15 @@ if [ -n "${XDG_CACHE_HOME:-}" ] && [[ "$XDG_CACHE_HOME" != "$HOME/"* ]]; then
     export XDG_CACHE_HOME="$HOME/.cache"
 fi
 
-GIT_MIRROR_REGISTRY=(
-    "Official|https://github.com/ech678/Nyxuri.git"
-    "gh-proxy.org|https://gh-proxy.org/https://github.com/ech678/Nyxuri.git"
-)
-
-# NYXURI_REPO: 指定后单源直连(不回退官方),服务 fork 与内网镜像场景
-REPO_OVERRIDE="${NYXURI_REPO:-}"
-if [ -n "$REPO_OVERRIDE" ]; then
-    case "$REPO_OVERRIDE" in
-        https://*|git@*|ssh://*)
-            GIT_MIRROR_REGISTRY=("Custom|${REPO_OVERRIDE}")
-            ;;
+DEFAULT_REPO_URL="https://github.com/ech678/Nyxuri.git"
+# NYXURI_REPO: 指定后替换默认源，服务 fork 与自建仓库场景
+REPO_URL="${NYXURI_REPO:-$DEFAULT_REPO_URL}"
+if [ -n "${NYXURI_REPO:-}" ]; then
+    case "$REPO_URL" in
+        https://*|git@*|ssh://*) ;;
         *)
             printf '%s[✗] %s%s\n' "$RED" \
-                "$(say "仓库源指定的地址不受支持: ${REPO_OVERRIDE}" "Unsupported repo address: ${REPO_OVERRIDE}")" \
+                "$(say "仓库源指定的地址不受支持: ${REPO_URL}" "Unsupported repo address: ${REPO_URL}")" \
                 "$OFF" >&2
             printf '  %s\n' "$(say "仅接受 https:// 、 git@ 、 ssh:// 开头的仓库地址。" "Only https:// , git@ , ssh:// addresses are accepted.")" >&2
             exit 1
@@ -68,71 +59,31 @@ clone_repo_bootstrap() {
     local target_dir="$1"
     printf '%s:: %s%s\n' "$BLU" "$(say "拉取仓库至缓存 ($target_dir)…" "Pulling repository to cache ($target_dir)…")" "$OFF" >&2
 
-    local idx=1
-    for item in "${GIT_MIRROR_REGISTRY[@]}"; do
-        local tag="${item%%|*}"
-        local url="${item#*|}"
+    if [ "$target_dir" = "$CACHE_DIR" ] && [[ "$target_dir" == "$HOME/"* ]]; then
+        rm -rf "$target_dir" 2>/dev/null || true
+    fi
 
-        printf '  [%d/%d] %s\n' "$idx" "${#GIT_MIRROR_REGISTRY[@]}" \
-            "$(say "从 [$tag] 节点拉取…" "Pulling from [$tag]…")" >&2
+    if git_clone_timeout "$REPO_URL" "$target_dir"; then
+        printf '%s[✓] %s%s\n\n' "$GRN" "$(say "拉取完成" "Pull complete")" "$OFF" >&2
+        return 0
+    fi
 
-        if [ "$target_dir" = "$CACHE_DIR" ] && [[ "$target_dir" == "$HOME/"* ]]; then
-            rm -rf "$target_dir" 2>/dev/null || true
-        fi
-
-        if git_clone_timeout "$url" "$target_dir"; then
-            printf '%s[✓] %s%s\n\n' "$GRN" "$(say "已从 [$tag] 拉取" "Pulled from [$tag]")" "$OFF" >&2
-            return 0
-        fi
-        idx=$((idx + 1))
-    done
-
-    printf '%s[✗] %s%s\n' "$RED" "$(say "所有镜像节点均拉取失败。请检查网络。" "All mirror nodes failed. Please check network.")" "$OFF" >&2
+    printf '%s[✗] %s%s\n' "$RED" "$(say "仓库拉取失败，请检查网络连接（需要可直连 GitHub）。" "Failed to clone repository. Check your network (direct GitHub access required).")" "$OFF" >&2
     return 1
 }
 
 engine_is_complete() {
     local target_dir="$1"
-    # KM5: the per-package module enumeration retired with the installer.
-    # Sentinels: launcher + engine top files + one file per package + blueprint probes.
     [ -f "$target_dir/nyxuri/launcher.sh" ] || return 1
     [ -f "$target_dir/nyxuri/translations.toml" ] || return 1
-    for module in cli core sysdoctor tui; do
-        [ -f "$target_dir/nyxuri/$module.py" ] || return 1
+    [ -f "$target_dir/nyxuri/cli.py" ] || return 1
+    for pkg_dir in deploy state system tui; do
+        [ -f "$target_dir/nyxuri/$pkg_dir/__init__.py" ] || return 1
     done
-    for sentinel in kernel/transaction deploy/atomic deploy/forms pkg/deps state/backup desktop/theme installer/menus; do
-        [ -f "$target_dir/nyxuri/$sentinel.py" ] || return 1
-    done
-    # 蓝图探测: fish 主配置 + 壁纸 merge hook + 一个 packages-only 插件声明
-    # （R0-2: catalog.toml 并轨，供给声明住 plugins/<name>/manifest.toml）
     [ -d "$target_dir/plugins" ] \
         && [ -f "$target_dir/plugins/fish/config.fish" ] \
         && [ -f "$target_dir/plugins/wallpapers/hooks/install-pack" ] \
         && [ -f "$target_dir/plugins/theme/manifest.toml" ]
-}
-
-legacy_tree_detected() {
-    local target_dir="$1"
-    [ -f "$target_dir/lib/main.sh" ] \
-        && [ -d "$target_dir/v2" ] \
-        && [ ! -d "$target_dir/nyxuri" ]
-}
-
-show_legacy_migration() {
-    # Migration is critical and the actionable curl command must always show,
-    # so this block intentionally prints both languages rather than sniffing $LANG.
-    local target_dir="$1"
-    printf '\n%s[!] Legacy Bash checkout detected: %s%s\n' "$YEL" "$target_dir" "$OFF" >&2
-    printf '%s\n' \
-        '    The old "nyxniri update" cannot switch to the current Python layout.' \
-        '    Run the current bootstrap instead:' \
-        '' \
-        "      curl -fsSL --connect-timeout 10 $BOOTSTRAP_URL | bash" \
-        '' \
-        '    Existing configs and snapshots under ~/.config are kept.' \
-        '' >&2
-    printf '%s[!] 检测到旧版 Bash 仓库。旧版 "nyxniri update" 无法直接迁移到新版目录。%s\n' "$YEL" "$OFF" >&2
-    printf '%s\n\n' '    请运行上面的新版引导；~/.config 下的现有配置与快照不会被删除。' >&2
 }
 
 exec_launcher() {
@@ -167,15 +118,10 @@ main() {
         exit 2
     fi
 
-    # 3. Determine script location and stop legacy checkouts before bootstrapping.
     local real_script="" script_dir=""
     if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
         real_script="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
         script_dir="$(cd "$(dirname "$real_script")" 2>/dev/null && pwd)"
-    fi
-    if [ -n "$script_dir" ] && legacy_tree_detected "$script_dir"; then
-        show_legacy_migration "$script_dir"
-        exit 2
     fi
 
     # 4. Check for python3

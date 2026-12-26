@@ -1,179 +1,67 @@
 pragma Singleton
+import QtCore
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.commons
 import "../commons/SidebarPolicy.js" as SidebarPolicy
 import "../commons/WallpaperSource.js" as WallpaperSource
+import "BarWidgetDefaults.js" as BarWidgetDefaults
+import "BarDefaults.js" as BarDefaults
+import "PersonalizationNormalize.js" as Normalize
+import "personalization/PersonalizationOptions.js" as PersonalizationOptions
+import "personalization/PersonalizationBar.js" as PersonalizationBar
+import "personalization/PersonalizationBarStyle.js" as PersonalizationBarStyle
+import "personalization/PersonalizationLifecycle.js" as PersonalizationLifecycle
+import "DensityPresets.js" as DensityPresets
 import qs.services
-import "../plugins/wallpaper"
-import qs.app
 import qs.commons.i18n
 
 Singleton {
     id: root
 
+    readonly property bool _modulesBound: {
+        PersonalizationBar.bind(root, BarDefaults, BarWidgetDefaults, ConfigService, FontService, Paths, SidebarPolicy);
+        PersonalizationBarStyle.bind(root, BarDefaults, Appearance);
+        PersonalizationLifecycle.bind(root, ConfigService);
+        return true;
+    }
+
     readonly property string configOverride: Quickshell.env("NYXURI_PERSONALIZATION_CONFIG") || ""
-    readonly property string filePath: root.configOverride !== "" ? root.configOverride : Paths.configHome
-                                                                    + "/config.json"
+    readonly property string filePath: root.configOverride !== "" ? root.configOverride : ConfigService.filePath
 
     readonly property string configDir: {
         const separator = root.filePath.lastIndexOf("/");
         return separator > 0 ? root.filePath.slice(0, separator) : Paths.configHome;
     }
-    readonly property var fillModes: [({
-                                           "value": "Stretch",
-                                           "label": I18n.tr("Stretch")
-                                       }), ({
-                                                "value": "Fit",
-                                                "label": I18n.tr("Fit")
-                                            }), ({
-                                                     "value": "Fill",
-                                                     "label": I18n.tr("Fill")
-                                                 }), ({
-                                                          "value": "Tile",
-                                                          "label": I18n.tr("Tile")
-                                                      }), ({
-                                                               "value": "TileVertically",
-                                                               "label": I18n.tr("Tile vertically")
-                                                           }), ({
-                                                                    "value": "TileHorizontally",
-                                                                    "label": I18n.tr("Tile horizontally")
-                                                                }), ({
-                                                                         "value": "Pad",
-                                                                         "label": I18n.tr("Cover")
-                                                                     })]
-    readonly property var desktopFillModes: root.fillModes.concat([({
-                                                                        "value": "panorama",
-                                                                        "label": I18n.tr("Panorama")
-                                                                    })])
-    readonly property var transitionTypes: [({
-                                                 "value": "random",
-                                                 "label": I18n.tr("Random")
-                                             }), ({
-                                                      "value": "none",
-                                                      "label": I18n.tr("None")
-                                                  }), ({
-                                                           "value": "fade",
-                                                           "label": I18n.tr("Crossfade")
-                                                       }), ({
-                                                                "value": "wipe",
-                                                                "label": I18n.tr("Wipe")
-                                                            }), ({
-                                                                     "value": "disc",
-                                                                     "label": I18n.tr("Disc")
-                                                                 }), ({
-                                                                          "value": "stripes",
-                                                                          "label": I18n.tr("Stripes")
-                                                                      }), ({
-                                                                               "value": "iris bloom",
-                                                                               "label": I18n.tr("Iris bloom")
-                                                                           }), ({
-                                                                                    "value": "pixelate",
-                                                                                    "label": I18n.tr(
-                                                                                                 "Pixelate")
-                                                                                }), ({
-                                                                                         "value": "portal",
-                                                                                         "label": I18n.tr(
-                                                                                                      "Portal")
-                                                                                     })]
-    readonly property var transitionEasingModes: [({
-                                                       "value": "linear",
-                                                       "label": I18n.tr("Linear")
-                                                   }), ({
-                                                            "value": "quad",
-                                                            "label": I18n.tr("Quadratic")
-                                                        }), ({
-                                                                 "value": "cubic",
-                                                                 "label": I18n.tr("Cubic")
-                                                             }), ({
-                                                                      "value": "quart",
-                                                                      "label": I18n.tr("Quartic")
-                                                                  }), ({
-                                                                           "value": "quint",
-                                                                           "label": I18n.tr("Quintic")
-                                                                       }), ({
-                                                                                "value": "sine",
-                                                                                "label": I18n.tr("Sine")
-                                                                            }), ({
-                                                                                     "value": "expo",
-                                                                                     "label": I18n.tr(
-                                                                                                  "Exponential")
-                                                                                 }), ({
-                                                                                          "value": "circ",
-                                                                                          "label": I18n.tr(
-                                                                                                       "Circular")
-                                                                                      }), ({
-                                                                                               "value": "customBezier",
-                                                                                               "label": I18n.tr(
-                                                                                                            "Custom Bézier")
-                                                                                           })]
-    readonly property var baseTransitions: ["fade", "wipe", "disc", "stripes", "iris bloom", "pixelate",
-        "portal"]
-    readonly property var matugenSchemes: [({
-                                                "value": "scheme-tonal-spot",
-                                                "label": I18n.tr("Tonal spot")
-                                            }), ({
-                                                     "value": "scheme-vibrant",
-                                                     "label": I18n.tr("Vibrant")
-                                                 }), ({
-                                                          "value": "scheme-content",
-                                                          "label": I18n.tr("Content")
-                                                      }), ({
-                                                               "value": "scheme-expressive",
-                                                               "label": I18n.tr("Expressive")
-                                                           }), ({
-                                                                    "value": "scheme-fidelity",
-                                                                    "label": I18n.tr("Fidelity")
-                                                                }), ({
-                                                                         "value": "scheme-fruit-salad",
-                                                                         "label": I18n.tr("Fruit salad")
-                                                                     }), ({
-                                                                              "value": "scheme-monochrome",
-                                                                              "label": I18n.tr("Monochrome")
-                                                                          }), ({
-                                                                                   "value": "scheme-neutral",
-                                                                                   "label": I18n.tr("Neutral")
-                                                                               }), ({
-                                                                                        "value": "scheme-rainbow",
-                                                                                        "label": I18n.tr(
-                                                                                                     "Rainbow")
-                                                                                    })]
-    readonly property var keystoneStyles: [({
-                                                "value": "bangs",
-                                                "label": I18n.tr("Bangs")
-                                            }), ({
-                                                     "value": "pill",
-                                                     "label": I18n.tr("Pill")
-                                                 }),
-        {
-            value: "long",
-            label: I18n.tr("Long")
-        }
-    ]
-    readonly property var edgePositions: [({
-                                               "value": "top",
-                                               "label": I18n.tr("Top"),
-                                               "icon": "arrow_upward"
-                                           }), ({
-                                                    "value": "left",
-                                                    "label": I18n.tr("Left"),
-                                                    "icon": "arrow_back"
-                                                }), ({
-                                                         "value": "bottom",
-                                                         "label": I18n.tr("Bottom"),
-                                                         "icon": "arrow_downward"
-                                                     }), ({
-                                                              "value": "right",
-                                                              "label": I18n.tr("Right"),
-                                                              "icon": "arrow_forward"
-                                                          })]
-    property bool storeReady: false
+    readonly property var fillModes: root._localizedOptions(PersonalizationOptions.fillModes)
+    readonly property var desktopFillModes: root._localizedOptions(PersonalizationOptions.desktopFillModes)
+    readonly property var transitionTypes: root._localizedOptions(PersonalizationOptions.transitionTypes)
+    readonly property var transitionEasingModes: root._localizedOptions(PersonalizationOptions.transitionEasingModes)
+    readonly property var baseTransitions: PersonalizationOptions.baseTransitions
+    readonly property var matugenSchemes: root._localizedOptions(PersonalizationOptions.matugenSchemes)
+    readonly property var edgePositions: root._localizedOptions(PersonalizationOptions.edgePositions)
+    readonly property bool storeReady: ConfigService.storeReady
     property bool loading: false
     property bool loaded: false
+    property var pendingTree: null
+    property var baselineTree: null
     readonly property bool ready: root.storeReady && root.loaded && !root.loading
     property string bannerSource: ""
-    property string wallpaperFolder: Paths.dataHome + "/wallpapers"
+    readonly property string defaultWallpaperFolder: {
+        let pictures = String(StandardPaths.writableLocation(StandardPaths.PicturesLocation) || "").trim();
+        if (pictures.startsWith("file://")) {
+            try {
+                pictures = decodeURIComponent(pictures.substring(7));
+            } catch (error) {
+                pictures = pictures.substring(7);
+            }
+        }
+        if (pictures !== "/" && pictures.endsWith("/"))
+            pictures = pictures.replace(/\/+$/, "");
+        return pictures.startsWith("/") ? pictures + "/Wallpapers" : Paths.dataHome + "/wallpapers";
+    }
+    property string wallpaperFolder: root.defaultWallpaperFolder
     property string wallpaperPath: ""
     property string wallpaperPathLight: ""
     property string wallpaperPathDark: ""
@@ -181,7 +69,13 @@ Singleton {
     property bool perMonitorWallpaper: false
     property var monitorWallpapers: ({})
     property var monitorWallpaperFillModes: ({})
-    property var recentWallpaperColors: []
+    property var recentWallpaperColors: SessionState.recentWallpaperColors
+    Connections {
+        target: SessionState
+        function onRecentWallpaperColorsChanged() {
+            root.recentWallpaperColors = SessionState.recentWallpaperColors;
+        }
+    }
     property string wallpaperFillMode: "Fill"
     property string desktopWallpaperBackend: "quickshell"
     property bool autoCycleEnabled: false
@@ -191,9 +85,9 @@ Singleton {
     property string wallpaperTransitionType: "fade"
     property var includedTransitions: root.baseTransitions
     property int transitionDurationMs: 1000
-    property string transitionEasingMode: "customBezier"
+    property string transitionEasingMode: "sine"
     property var transitionBezierCurve: [0.43, 1.19, 1, 0.4, 1, 1]
-    property bool overviewEnabled: true
+    property bool overviewEnabled: false
     property bool overviewUseDesktopWallpaper: true
     property string overviewWallpaperPath: ""
     property string overviewWallpaperFillMode: "Fill"
@@ -211,42 +105,20 @@ Singleton {
     property bool parallaxFollowTiledColumns: false
     property real parallaxPreferredScale: 1.1
     property int parallaxTiledColumnSpan: 6
-    property string matugenScheme: "scheme-tonal-spot"
+    property string matugenScheme: "scheme-content"
     property var matugenTemplates: ({})
-    readonly property var lockScreenStyles: [
-        {
-            value: "default",
-            label: "default"
-        },
-        {
-            value: "caelestia",
-            label: "caelestia"
-        }
-    ]
+    readonly property var lockScreenStyles: PersonalizationOptions.lockScreenStyles
     property string lockScreenStyle: "default"
     readonly property var settingsPanelStyles: [
         {
             "value": "default",
             "label": I18n.tr("Default")
-        },
-        {
-            "value": "dashboard",
-            "label": I18n.tr("Dashboard")
         }
     ]
     property string settingsPanelStyle: "default"
 
     // ── Lyrics ──────────────────────────────────────────────────────────────
-    readonly property var lyricSources: [
-        {
-            "value": "kugou",
-            "label": I18n.tr("Kugou (word timing)")
-        },
-        {
-            "value": "lrclib",
-            "label": I18n.tr("LRCLIB only")
-        }
-    ]
+    readonly property var lyricSources: root._localizedOptions(PersonalizationOptions.lyricSources)
     property string lyricSource: "kugou"
 
     readonly property int lyricOffsetMinMs: -5000
@@ -257,727 +129,312 @@ Singleton {
     readonly property int lyricFontSizeMax: 40
     property int lyricFontSize: 26
 
-    property bool lyricAlbumArtTint: true
+    property bool lyricAlbumArtTint: false
+
+    property bool lyricShowTranslation: true
+
+    readonly property var lyricSecondaryModes: root._localizedOptions(PersonalizationOptions.lyricSecondaryModes)
+    property string lyricSecondaryMode: "auto"
+
+    property bool islandShowLyrics: true
+
+    property bool lyricMediaFaceEnabled: false
+
+    function setIslandShowLyrics(value) {
+        setValue("islandShowLyrics", value === true);
+    }
+
+    function setLyricMediaFaceEnabled(value) {
+        setValue("lyricMediaFaceEnabled", value === true);
+    }
 
     function setLyricSource(value) {
         setValue("lyricSource", normalizedOption(root.lyricSources, value, "kugou"));
     }
 
+    function setLyricShowTranslation(value) {
+        setValue("lyricShowTranslation", value === true);
+    }
+
+    function setLyricSecondaryMode(value) {
+        setValue("lyricSecondaryMode", normalizedOption(root.lyricSecondaryModes, value, "auto"));
+    }
+
     function setLyricOffsetMs(value) {
-        setValue("lyricOffsetMs", normalizedBoundedInt(value, 0, root.lyricOffsetMinMs,
-                                                       root.lyricOffsetMaxMs));
+        setValue("lyricOffsetMs", normalizedBoundedInt(value, 0, root.lyricOffsetMinMs, root.lyricOffsetMaxMs));
     }
 
     function setLyricFontSize(value) {
-        setValue("lyricFontSize", normalizedBoundedInt(value, 26, root.lyricFontSizeMin,
-                                                       root.lyricFontSizeMax));
+        setValue("lyricFontSize", normalizedBoundedInt(value, 26, root.lyricFontSizeMin, root.lyricFontSizeMax));
     }
 
     function setLyricAlbumArtTint(value) {
         setValue("lyricAlbumArtTint", value === true);
     }
     property string themeMode: "dark"
-    property string superKeyStyle: "text"
-    readonly property var superKeyStyles: [
-        {
-            "value": "text",
-            "label": "Super"
-        },
-        {
-            "value": "windows",
-            "label": "Windows"
-        },
-        {
-            "value": "arch",
-            "label": "Arch"
-        },
-        {
-            "value": "linux",
-            "label": "Linux"
-        },
-        {
-            "value": "ubuntu",
-            "label": "Ubuntu"
-        },
-        {
-            "value": "debian",
-            "label": "Debian"
-        },
-        {
-            "value": "fedora",
-            "label": "Fedora"
-        },
-        {
-            "value": "nixos",
-            "label": "NixOS"
-        },
-        {
-            "value": "linuxmint",
-            "label": "Linux Mint"
-        },
-        {
-            "value": "gentoo",
-            "label": "Gentoo"
-        },
-        {
-            "value": "steam",
-            "label": "Steam"
-        },
-        {
-            "value": "apple",
-            "label": "Apple"
-        },
-        {
-            "value": "googlechrome",
-            "label": "Chrome"
-        },
-        {
-            "value": "command",
-            "label": "Command"
-        }
-    ]
     property string cursorTheme: ""
     property int cursorSize: 24
     property bool cursorHideWhenTyping: false
     property int cursorHideAfterInactiveMs: 0
     property string iconTheme: ""
-    // keystoneEnabled / barEnabled retired at KM4: unit existence is the
-    // ledger's alone (StateProjection); this file only owns the appearance
-    // axis (unit-model.md §3 orthogonal axes).
-    property bool keystoneOverlay: false
-    property string keystoneStyle: "bangs"
-    readonly property var keystoneKeyholeCardIds: ["weather", "pomodoro"]
-    readonly property var keystoneKeyholeCardOptions: [
-        {
-            "value": "weather",
-            "label": I18n.tr("Weather"),
-            "icon": "partly_cloudy_day"
-        },
-        {
-            "value": "pomodoro",
-            "label": I18n.tr("Pomodoro"),
-            "icon": "timer"
+    readonly property var islandSatelliteOptions: root._localizedOptions(PersonalizationOptions.islandSatelliteOptions)
+    readonly property var islandBadgeModeOptions: root._localizedOptions(PersonalizationOptions.islandBadgeModeOptions)
+    // D4c: the bar-level axes live on the [[bar.configs]] entry
+    // (normalizeBarAxes); the properties below are derived views so every
+    // path. Setters write through withBarConfigs — nothing assigns these.
+    readonly property string barPosition: root.activeBarConfig().axes.position
+    // Screen filter for the bar windows. Empty list = every screen (end4
+    // semantics); names come from Quickshell.screens.
+    readonly property var barScreenList: root.activeBarConfig().axes.screenList
+    readonly property bool barTint: root.activeBarConfig().axes.tint
+    readonly property var barWidgetStyleOptions: root._localizedOptions(PersonalizationOptions.barWidgetStyleOptions)
+    readonly property var barCapsuleRadiusOptions: root._localizedOptions(PersonalizationOptions.barCapsuleRadiusOptions)
+    function barStyleBoostFor(axes) { return PersonalizationBarStyle.barStyleBoostFor(axes); }
+    function resolvedBarHeight(axes) { return PersonalizationBarStyle.resolvedBarHeight(axes); }
+    function resolvedVerticalBarWidth(axes) { return PersonalizationBarStyle.resolvedVerticalBarWidth(axes); }
+    // D-8: Only edge-hugging lane pills keep the +4 boost for their internal
+    // outward corners. Float's edge gap is carried directly by edgeMargin /
+    // sideMargin in the window layer.
+    readonly property real barStyleHeightBoost: root.barStyleBoostFor(root.barAxes)
+    Binding {
+        target: Appearance
+        property: "barStyleBoost"
+        value: {
+            root._modulesBound;
+            return root.barStyleHeightBoost;
         }
-    ]
-    property string keystoneKeyholeCard: "weather"
-    property bool barOverlay: false
-    property string barPosition: "top"
-    readonly property var barComponentIds: ["workspaces", "information", "activeWindow", "media", "tray",
-        "systemMonitor", "quickSettings", "clock"]
-    readonly property var defaultBarLeadingComponents: ["workspaces", "information", "activeWindow"]
-    readonly property var defaultBarTrailingComponents: ["tray", "systemMonitor", "quickSettings"]
-    readonly property var barComponentOptions: [({
-                                                     "value": "media",
-                                                     "label": I18n.tr("Media"),
-                                                     "icon": "music_note"
-                                                 }), ({
-                                                          "value": "workspaces",
-                                                          "label": I18n.tr("Workspaces"),
-                                                          "icon": "grid_view"
-                                                      }), ({
-                                                               "value": "information",
-                                                               "label": I18n.tr("Information"),
-                                                               "icon": "info"
-                                                           }), ({
-                                                                    "value": "activeWindow",
-                                                                    "label": I18n.tr("Active Window"),
-                                                                    "icon": "web_asset"
-                                                                }), ({
-                                                                         "value": "tray",
-                                                                         "label": I18n.tr("Tray"),
-                                                                         "icon": "inbox"
-                                                                     }), ({
-                                                                              "value": "systemMonitor",
-                                                                              "label": I18n.tr(
-                                                                                           "System Monitor"),
-                                                                              "icon": "monitoring"
-                                                                          }), ({
-                                                                                   "value": "quickSettings",
-                                                                                   "label": I18n.tr(
-                                                                                                "Quick Settings"),
-                                                                                   "icon": "tune"
-                                                                               })]
-    readonly property var quickSettingsComponentIds: ["network", "bluetooth", "brightness", "volume",
-        "microphone", "battery", "settings", "power"]
-    readonly property var defaultQuickSettingsComponents: root.quickSettingsComponentIds.slice()
-    readonly property var quickSettingsComponentOptions: [({
-                                                               "value": "network",
-                                                               "label": I18n.tr("Network"),
-                                                               "icon": "wifi"
-                                                           }), ({
-                                                                    "value": "bluetooth",
-                                                                    "label": I18n.tr("Bluetooth"),
-                                                                    "icon": "bluetooth"
-                                                                }), ({
-                                                                         "value": "brightness",
-                                                                         "label": I18n.tr("Brightness"),
-                                                                         "icon": "brightness_6"
-                                                                     }), ({
-                                                                              "value": "volume",
-                                                                              "label": I18n.tr("Volume"),
-                                                                              "icon": "volume_up"
-                                                                          }), ({
-                                                                                   "value": "microphone",
-                                                                                   "label": I18n.tr(
-                                                                                                "Microphone"),
-                                                                                   "icon": "mic"
-                                                                               }), ({
-                                                                                        "value": "battery",
-                                                                                        "label": I18n.tr(
-                                                                                                     "Battery"),
-                                                                                        "icon": "battery_full"
-                                                                                    }), ({
-                                                                                             "value": "settings",
-                                                                                             "label": I18n.tr(
-                                                                                                          "Settings"),
-                                                                                             "icon": "settings"
-                                                                                         }), ({
-                                                                                                  "value": "power",
-                                                                                                  "label": I18n.tr(
-                                                                                                               "Power"),
-                                                                                                  "icon": "power_settings_new"
-                                                                                              })]
-    property var barLeadingComponents: root.defaultBarLeadingComponents.slice()
-    property var barTrailingComponents: root.defaultBarTrailingComponents.slice()
-    property var quickSettingsComponents: root.defaultQuickSettingsComponents.slice()
-
-    // Three-lane drag layout for the status bar (left / middle / right). These
-    // mirror the leading/trailing model but let the user place widgets freely
-    // across three lanes. An empty array means "show nothing in that lane", so
-    // fresh configs fall back to a sensible default instead of a blank bar.
-    readonly property var defaultBarLayoutLeft: ["workspaces", "information", "activeWindow"]
-    readonly property var defaultBarLayoutMiddle: []
-    readonly property var defaultBarLayoutRight: ["tray", "systemMonitor", "quickSettings"]
-    property var barLayoutLeft: root.defaultBarLayoutLeft.slice()
-    property var barLayoutMiddle: root.defaultBarLayoutMiddle.slice()
-    property var barLayoutRight: root.defaultBarLayoutRight.slice()
-    property string keystonePosition: "top"
-    property bool keystoneCapsLockOsd: true
-    property bool keystoneNumLockOsd: true
-    property bool keystoneHideDate: false
-    property bool keystoneLongShowNames: true
-    property bool keystoneLongShowMonitorValues: true
-    property bool barShowValues: true
-    property bool barShowNames: false
-    property bool keystoneLongShowValues: true
-    property string keystoneHoverAction: "peak"
-    property string keystoneLeftClickAction: "media"
-    property string keystoneMiddleClickAction: "lyrics"
-    property string keystoneMediaProgressStyle: "wave"
-    property string keystoneMediaCoverStyle: "rounded"
-    property string keystoneMediaColorStyle: "theme"
-    readonly property var keystoneMediaProgressOptions: [
-        {
-            value: "wave",
-            label: I18n.tr("Sine wave")
-        },
-        {
-            value: "material",
-            label: I18n.tr("Material wave")
-        }
-    ]
-    readonly property var keystoneMediaCoverOptions: [
-        {
-            value: "rounded",
-            label: I18n.tr("Rounded cover")
-        },
-        {
-            value: "caelestia",
-            label: I18n.tr("Caelestia")
-        },
-        {
-            value: "background",
-            label: I18n.tr("Cover background")
-        }
-    ]
-    readonly property var keystoneMediaColorOptions: [
-        {
-            value: "theme",
-            label: I18n.tr("Theme colors")
-        },
-        {
-            value: "cover",
-            label: I18n.tr("Cover colors")
-        }
-    ]
-
-    function setKeystoneMediaProgressStyle(value) {
-        setValue("keystoneMediaProgressStyle", normalizedOption(root.keystoneMediaProgressOptions, value,
-                                                                "wave"));
+        restoreMode: Binding.RestoreNone
     }
+    readonly property var barGroupColorOptions: root._localizedOptions(PersonalizationOptions.barGroupColorOptions)
+    // Per-widget style overrides (right-click style editor) ride the lane
+    // entries themselves since D4c (plain entry overrides: color /
+    // Tray contract (ROADMAP B9.1). Pinning is tray-domain shared STATE, not
+    // a per-instance aesthetic: pinned ids keep a permanent slot, and
+    // invertPinnedItems swaps the two groups (the stored list is the hidden
+    // set). The per-instance tray axes (tintIcons/hidePassive/showItemId)
+    // moved to lane-entry overrides (D4b, BarWidgetDefaults.tray).
+    property var barTrayPinnedItems: []
+    property bool barTrayInvertPinnedItems: true
+    // Bar-domain shared media player filter ([bar.media]): applies to both
+    // the bar media widget and the Dynamic Island media face, while keeping
+    // Sidebar / Lock screen media surfaces unfiltered.
+    property bool barMediaBlockBrowsers: false
+    property var barMediaBlockedPlayers: []
+    readonly property int defaultBarThickness: BarDefaults.DEFAULTS.barThickness
+    readonly property int barThickness: root.activeBarConfig().axes.barThickness
+    onBarThicknessChanged: Appearance.barThickness = root.barThickness
+    // B9.4: vertical thickness is a separate axis (ROADMAP B-2). It used to
+    // reuse `barThickness`, which made the left/right edges impossible to tune
+    // apart from the top/bottom one.
+    readonly property int defaultBarVerticalThickness: BarDefaults.DEFAULTS.verticalThickness
+    readonly property int barVerticalThickness: root.activeBarConfig().axes.verticalThickness
+    onBarVerticalThicknessChanged: Appearance.verticalBarThickness = root.barVerticalThickness
+    // B9.5 outer margins: distance from the screen edge (normal axis) and the
+    // inset at both ends (along the bar). 0 keeps the end4 edge-flush baseline;
+    // they are separate from the internal lane inset. sideMarginPercent
+    // (D4c) is the each-side margin in percent of the screen: 0 keeps full
+    // width, a nonzero value centers the bar on the remaining span.
+    readonly property int barEdgeMargin: root.activeBarConfig().axes.edgeMargin
+    // Full normalized axes view for the D4c consumers (Bar window geometry,
+    // BarContent/BarGroup chrome resolve through BarDefaults).
+    readonly property var barAxes: root.activeBarConfig().axes
 
-    function setKeystoneMediaCoverStyle(value) {
-        setValue("keystoneMediaCoverStyle", normalizedOption(root.keystoneMediaCoverOptions, value,
-                                                             "rounded"));
-    }
+    // D4e: per-entry style context. Window hosts resolve THEIR bar's axes
+    // through this (multi-bar); the parameterless views above stay on the
+    // settings-facing entry.
+    function barStyleContextOf(axes) { return PersonalizationBarStyle.barStyleContextOf(axes); }
+    function resolvedBarSideMargin(axes) { return PersonalizationBarStyle.resolvedBarSideMargin(axes); }
+    function resolvedBarSpacing(isVertical, axes) { return PersonalizationBarStyle.resolvedBarSpacing(isVertical, axes); }
+    function resolvedBarInnerPadding(axes) { return PersonalizationBarStyle.resolvedBarInnerPadding(axes); }
+    function resolvedBarWidgetPadding(paintMaterialPill, axes) { return PersonalizationBarStyle.resolvedBarWidgetPadding(paintMaterialPill, axes); }
+    function resolvedBarShellRadius(styleRadius, axes) { return PersonalizationBarStyle.resolvedBarShellRadius(styleRadius, axes); }
+    function resolvedBarAxisColor(name, baseColor, opacity) { return PersonalizationBarStyle.resolvedBarAxisColor(name, baseColor, opacity); }
+    function resolvedBarSurfaceColor(baseColor, axes) { return PersonalizationBarStyle.resolvedBarSurfaceColor(baseColor, axes); }
+    function barWidgetOutlineWidth(baselineWidth, axes) { return PersonalizationBarStyle.barWidgetOutlineWidth(baselineWidth, axes); }
+    function barWidgetOutlineColor(baselineColor, axes) { return PersonalizationBarStyle.barWidgetOutlineColor(baselineColor, axes); }
+    function barSurfaceBorderWidth(baselineWidth, axes) { return PersonalizationBarStyle.barSurfaceBorderWidth(baselineWidth, axes); }
+    function barSurfaceBorderColor(baselineColor, axes) { return PersonalizationBarStyle.barSurfaceBorderColor(baselineColor, axes); }
+    // D4a bar customization engine: the single truth is barConfigs (the
+    // [[bar.configs]] array). D4e lifts the single-bar gate: every entry
+    // normalizes, persists and instantiates (the window layer multiplies
+    // entries × screens). Each lane holds entry objects {widgetId, uid,
+    // enabled, overrides}; uid is unique across every bar
+    // (widgetId@barId.zoneindex) so per-entry mutation (enabled toggles,
+    // D4b per-instance axes) never touches siblings — including the same
+    // widget on another bar. Everything else — barLayout* id views, the
+    // nothing writes those back.
+    // A lane missing from storage reads as the default lane; an explicitly
+    // empty lane stays empty (the minimal writer omits default-equal lanes
+    // only).
+    readonly property var defaultBarLayoutLeft: PersonalizationOptions.defaultBarLayoutLeft
+    readonly property var defaultBarLayoutMiddle: PersonalizationOptions.defaultBarLayoutMiddle
+    readonly property var defaultBarLayoutRight: PersonalizationOptions.defaultBarLayoutRight
+    readonly property var defaultRailLayoutLeft: PersonalizationOptions.defaultRailLayoutLeft
+    readonly property var defaultRailLayoutMiddle: PersonalizationOptions.defaultRailLayoutMiddle
+    readonly property var defaultRailLayoutRight: PersonalizationOptions.defaultRailLayoutRight
 
-    function setKeystoneMediaColorStyle(value) {
-        setValue("keystoneMediaColorStyle", normalizedOption(root.keystoneMediaColorOptions, value, "theme"));
-    }
+    // The lane defaults a bar of this position reads when storage omits
+    // them. Every "missing lane" consumer goes through here so the load
+    // normalize, the live flip and the sparse writer cannot drift apart.
+    function defaultBarLayoutsFor(position) { return PersonalizationBar.defaultBarLayoutsFor(position); }
+    property var barConfigs: root.defaultBarConfigs()
 
-    property int keystoneHoverOpenDelay: 150
-    property int keystoneHoverCloseDelay: 250
-    readonly property var keystoneLongItemIds: ["workspaces", "media", "systemMonitor", "tray", "network",
-        "bluetooth", "brightness", "volume", "microphone", "battery", "weather"]
-    readonly property var defaultKeystoneLongLeading: ["workspaces", "media", "systemMonitor"]
-    readonly property var defaultKeystoneLongTrailing: ["network", "bluetooth", "brightness", "volume",
-        "microphone", "battery"]
-    property var keystoneLongLeading: defaultKeystoneLongLeading.slice()
-    property var keystoneLongTrailing: defaultKeystoneLongTrailing.slice()
-    readonly property var keystoneLongItemOptions: [
-        {
-            value: "tray",
-            label: I18n.tr("System tray"),
-            icon: "apps"
-        },
-        {
-            value: "workspaces",
-            label: I18n.tr("Workspaces"),
-            icon: "view_week"
-        },
-        {
-            value: "media",
-            label: I18n.tr("Media"),
-            icon: "music_note"
-        },
-        {
-            value: "systemMonitor",
-            label: I18n.tr("System monitor"),
-            icon: "monitor_heart"
-        },
-        {
-            value: "weather",
-            label: I18n.tr("Weather"),
-            icon: "partly_cloudy_day"
-        },
-        {
-            value: "network",
-            label: I18n.tr("Network"),
-            icon: "wifi"
-        },
-        {
-            value: "bluetooth",
-            label: I18n.tr("Bluetooth"),
-            icon: "bluetooth"
-        },
-        {
-            value: "brightness",
-            label: I18n.tr("Brightness"),
-            icon: "brightness_medium"
-        },
-        {
-            value: "volume",
-            label: I18n.tr("Volume"),
-            icon: "volume_up"
-        },
-        {
-            value: "microphone",
-            label: I18n.tr("Microphone"),
-            icon: "mic"
-        },
-        {
-            value: "battery",
-            label: I18n.tr("Battery"),
-            icon: "battery_full"
-        }
-    ]
+    // D4e: which entry the settings face edits (dux SettingsUiState
+    // pattern). Session-only — never persisted; "" resolves to the first
+    // entry, a stale id falls back to the first. The window layer
+    // instantiates EVERY entry; selection is an editor concern, never a
+    // runtime gate.
+    property string selectedBarId: ""
 
-    function setKeystoneHoverOpenDelay(value) {
-        setValue("keystoneHoverOpenDelay", normalizedBoundedInt(value, 150, 0, 500));
-    }
+    // Lane entry views (hosts and the settings cards consume these).
+    readonly property var barLayoutEntriesLeft: root.laneEntries("left")
+    readonly property var barLayoutEntriesMiddle: root.laneEntries("middle")
+    readonly property var barLayoutEntriesRight: root.laneEntries("right")
 
-    function setKeystoneHoverCloseDelay(value) {
-        setValue("keystoneHoverCloseDelay", normalizedBoundedInt(value, 250, 0, 600));
-    }
+    // Widget-id views in lane order, disabled entries included. Kept for
+    // the probe, the dashboard lane editor and other id-level consumers;
+    // replacing a lane through setBarLayouts() resets disabled/override
+    // state on the replaced entries by design.
+    readonly property var barLayoutLeft: root.laneIds("left")
+    readonly property var barLayoutMiddle: root.laneIds("middle")
+    readonly property var barLayoutRight: root.laneIds("right")
 
-    function normalizedKeystoneLongItems(raw, excluded) {
-        const result = [];
-        for (const value of Array.isArray(raw) ? raw : []) {
-            if (root.keystoneLongItemIds.indexOf(value) >= 0 && excluded.indexOf(value) < 0 && result.indexOf(value)
-                    < 0)
-                result.push(value);
-        }
-        return result;
-    }
+    // B9.3 single truth: the island exists exactly when it is a member of any
+    // bar lane. Notification-slot arbitration and the bar widget filter both
+    // read this instead of a second config switch. D4e: the scan spans the
+    // whole array — the island lives on exactly one entry, whichever it is.
+    readonly property bool islandInLayout: root.anyBarUsesWidget("island")
 
-    function moveKeystoneLongItem(id, zone, index) {
-        if (root.keystoneLongItemIds.indexOf(id) < 0 || (zone !== "leading" && zone !== "trailing"))
-            return;
-        const leading = root.keystoneLongLeading.filter(value => value !== id);
-        const trailing = root.keystoneLongTrailing.filter(value => value !== id);
-        const target = zone === "leading" ? leading : trailing;
-        const position = Number(index);
-        target.splice(isFinite(position) ? Math.max(0, Math.min(target.length, Math.round(position))) :
-                                           target.length, 0, id);
-        root.keystoneLongLeading = leading;
-        root.keystoneLongTrailing = trailing;
-        root.save();
-    }
+    property bool keyboardShowPopup: true
+    property bool keyboardPopupLayout: true
+    property bool keyboardPopupCaps: true
+    property bool keyboardPopupNum: true
 
-    function removeKeystoneLongItem(id) {
-        root.keystoneLongLeading = root.keystoneLongLeading.filter(value => value !== id);
-        root.keystoneLongTrailing = root.keystoneLongTrailing.filter(value => value !== id);
-        root.save();
-    }
+    readonly property bool islandHideDate: BarWidgetDefaults.option("island", root.islandEntry(), "hideDate") === true
+    // Idle-face avatar is optional: the identity circle can be hidden while the
+    // satellite clock/weather and status icons stay.
+    readonly property bool islandShowAvatar: BarWidgetDefaults.option("island", root.islandEntry(), "showAvatar") !== false
+    // D1's `time.dateFormat` became the clock entry's `dateFormat` axis
+    // (D4b): the Qt format pattern now lives on the lane entry and the
+    // clock widget formats it per instance.
 
-    function toggleKeystoneLongItem(id, zone) {
-        const target = zone === "leading" ? root.keystoneLongLeading : root.keystoneLongTrailing;
-        if (target.indexOf(id) >= 0)
-            root.removeKeystoneLongItem(id);
-        else
-            root.moveKeystoneLongItem(id, zone, target.length);
-    }
-
-    readonly property var keystoneActionOptions: [
-        {
-            value: "none",
-            label: I18n.tr("Do not open")
-        },
-        {
-            value: "media",
-            label: I18n.tr("Media controls")
-        },
-        {
-            value: "lyrics",
-            label: I18n.tr("Lyrics")
-        },
-        {
-            value: "dashboard",
-            label: I18n.tr("Dashboard")
-        },
-        {
-            value: "upload",
-            label: I18n.tr("Upload")
-        },
-        {
-            value: "weather",
-            label: I18n.tr("Weather")
-        },
-        {
-            value: "tools",
-            label: I18n.tr("Tools")
-        }
-    ]
-
-    readonly property var keystoneHoverActionOptions: [
-        {
-            value: "peak",
-            label: I18n.tr("Peak")
-        }
-    ].concat(root.keystoneActionOptions)
-
-    readonly property var availableKeystoneHoverActionOptions: keystoneStyle === "long"
-                                                               ? keystoneActionOptions :
-                                                                 keystoneHoverActionOptions
-
-    // Older saved configurations can still request peak. Long has no peak
-    // state; retain the preference for other styles but resolve it to none.
-    readonly property string effectiveKeystoneHoverAction: keystoneStyle === "long" && keystoneHoverAction
-                                                           === "peak" ? "none" : keystoneHoverAction
-
-    function setKeystoneAction(gesture, action) {
-        const properties = {
-            hover: "keystoneHoverAction",
-            left: "keystoneLeftClickAction",
-            middle: "keystoneMiddleClickAction"
-        };
-        if (!Object.prototype.hasOwnProperty.call(properties, gesture))
-            return;
-        setValue(properties[gesture], normalizedOption(gesture === "hover"
-                                                       ? root.availableKeystoneHoverActionOptions :
-                                                         root.keystoneActionOptions, action, gesture
-                                                       === "hover" && root.keystoneStyle !== "long" ? "peak" :
-                                                                                                      "none"));
-    }
-
-    readonly property var horizontalClockAxisDefaults: ({
-                                                            "wght": 900,
-                                                            "wdth": 85,
-                                                            "opsz": 18,
-                                                            "GRAD": 0,
-                                                            "ROND": 25,
-                                                            "slnt": 0
-                                                        })
-    readonly property var horizontalClockAxisMinimums: ({
-                                                            "wght": 1,
-                                                            "wdth": 25,
-                                                            "opsz": 6,
-                                                            "GRAD": 0,
-                                                            "ROND": 0,
-                                                            "slnt": -10
-                                                        })
-    readonly property var horizontalClockAxisMaximums: ({
-                                                            "wght": 1000,
-                                                            "wdth": 151,
-                                                            "opsz": 144,
-                                                            "GRAD": 100,
-                                                            "ROND": 100,
-                                                            "slnt": 0
-                                                        })
-    readonly property var horizontalClockDigitDefaults: ({
-                                                             "separator": ({
-                                                                               "x": 0,
-                                                                               "y": 0,
-                                                                               "rotation": 0,
-                                                                               "colorRole": "primary",
-                                                                               "customColor": ""
-                                                                           }),
-                                                             "h0": ({
-                                                                        "x": 0,
-                                                                        "y": -2,
-                                                                        "rotation": -3,
-                                                                        "colorRole": "inversePrimary",
-                                                                        "customColor": ""
-                                                                    }),
-                                                             "h1": ({
-                                                                        "x": 0,
-                                                                        "y": 1,
-                                                                        "rotation": 3,
-                                                                        "colorRole": "primary",
-                                                                        "customColor": ""
-                                                                    }),
-                                                             "m0": ({
-                                                                        "x": 0,
-                                                                        "y": -1,
-                                                                        "rotation": -2,
-                                                                        "colorRole": "inversePrimary",
-                                                                        "customColor": ""
-                                                                    }),
-                                                             "m1": ({
-                                                                        "x": 0,
-                                                                        "y": 1,
-                                                                        "rotation": 2,
-                                                                        "colorRole": "primary",
-                                                                        "customColor": ""
-                                                                    }),
-                                                             "ap": ({
-                                                                        "x": 1,
-                                                                        "y": -2,
-                                                                        "rotation": -2,
-                                                                        "colorRole": "inversePrimary",
-                                                                        "customColor": ""
-                                                                    }),
-                                                             "periodM": ({
-                                                                             "x": 1,
-                                                                             "y": 1,
-                                                                             "rotation": 2,
-                                                                             "colorRole": "primary",
-                                                                             "customColor": ""
-                                                                         })
-                                                         })
+    readonly property var horizontalClockAxisDefaults: PersonalizationOptions.horizontalClockAxisDefaults
+    readonly property var horizontalClockAxisMinimums: PersonalizationOptions.horizontalClockAxisMinimums
+    readonly property var horizontalClockAxisMaximums: PersonalizationOptions.horizontalClockAxisMaximums
+    readonly property var horizontalClockDigitDefaults: PersonalizationOptions.horizontalClockDigitDefaults
     property int horizontalClockFontSize: 22
-    property var horizontalClockAxes: ({
-                                           "wght": 900,
-                                           "wdth": 85,
-                                           "opsz": 18,
-                                           "GRAD": 0,
-                                           "ROND": 25,
-                                           "slnt": 0
-                                       })
-    property var horizontalClockDigits: ({
-                                             "separator": ({
-                                                               "x": 0,
-                                                               "y": 0,
-                                                               "rotation": 0,
-                                                               "colorRole": "primary",
-                                                               "customColor": ""
-                                                           }),
-                                             "h0": ({
-                                                        "x": 0,
-                                                        "y": -2,
-                                                        "rotation": -3,
-                                                        "colorRole": "inversePrimary",
-                                                        "customColor": ""
-                                                    }),
-                                             "h1": ({
-                                                        "x": 0,
-                                                        "y": 1,
-                                                        "rotation": 3,
-                                                        "colorRole": "primary",
-                                                        "customColor": ""
-                                                    }),
-                                             "m0": ({
-                                                        "x": 0,
-                                                        "y": -1,
-                                                        "rotation": -2,
-                                                        "colorRole": "inversePrimary",
-                                                        "customColor": ""
-                                                    }),
-                                             "m1": ({
-                                                        "x": 0,
-                                                        "y": 1,
-                                                        "rotation": 2,
-                                                        "colorRole": "primary",
-                                                        "customColor": ""
-                                                    }),
-                                             "ap": ({
-                                                        "x": 1,
-                                                        "y": -2,
-                                                        "rotation": -2,
-                                                        "colorRole": "inversePrimary",
-                                                        "customColor": ""
-                                                    }),
-                                             "periodM": ({
-                                                             "x": 1,
-                                                             "y": 1,
-                                                             "rotation": 2,
-                                                             "colorRole": "primary",
-                                                             "customColor": ""
-                                                         })
-                                         })
+    property var horizontalClockAxes: root.cloneMap(PersonalizationOptions.horizontalClockAxisDefaults)
+    property var horizontalClockDigits: root.cloneMap(PersonalizationOptions.horizontalClockDigitDefaults)
     readonly property string uiFontFamily: FontService.configuredUi || FontService.defaultUi
     readonly property string monoFontFamily: FontService.configuredMono || FontService.defaultMono
     readonly property string numericFontFamily: FontService.configuredNumeric || FontService.defaultNumeric
     readonly property string expressiveFontFamily: FontService.configuredExpressive || Fonts.bundledFamilyName
+    readonly property string fontRenderType: FontService.configuredRenderType
+    readonly property string fontHinting: FontService.configuredHinting
+    readonly property string fontUiWeight: FontService.configuredUiWeight
     property real shellBackgroundOpacity: 1
-    property bool shellBlurEnabled: false
+    property real shellContentTransparency: 0.9
+    property real shellCornerRadiusScale: 1.0
+    property real shellDensityScale: 1.0
+    property string shellMotionScheme: "expressive"
+    property bool shellReducedMotion: false
+    property bool shellGlobalBorderEnabled: false
+    property real shellGlobalBorderOpacity: 0.35
+    property bool shellBlurEnabled: true
     property bool shellBlurXray: true
     property bool keepSidebarsLoaded: true
-    property var sidebarPositions: ({
-                                        dashboard: "left",
-                                        quickSettings: "right"
-                                    })
-    readonly property string dashboardSidebarSide: sidebarPositions.dashboard
-    readonly property string quickSettingsSidebarSide: sidebarPositions.quickSettings
-    readonly property var hotCornerIds: ["top-left", "top-right", "bottom-left", "bottom-right"]
-    readonly property var hotCornerActionIds: ["disabled", "overview", "dashboard:info", "dashboard:drawer",
-        "dashboard:weather", "quicksettings:settings", "quicksettings:network", "quicksettings:bluetooth",
-        "quicksettings:audio", "quicksettings:microphone", "quicksettings:idle", "quicksettings:night"]
-    property var hotCornerActions: ({
-                                        "top-left": "overview",
-                                        "top-right": "disabled",
-                                        "bottom-left": "disabled",
-                                        "bottom-right": "disabled"
-                                    })
+    property int sidebarWidth: 420
+    property real sidebarOpacity: -1
+    property bool sidebarBlurEnabled: true
+    property bool sidebarMediaCardCompact: false
+    property bool collapseEmptyNotifications: false
+    property string notificationPosition: "top-right"
+    property int notificationWidth: 380
+    property real notificationOpacity: -1
+    property int notificationTimeoutMs: 5000
+    property real spotlightOpacity: -1
+    property bool spotlightBlurEnabled: true
+    property int spotlightGridColumns: 5
+    property int spotlightIconSize: 56
+    property var sidebarPositions: root.cloneMap(PersonalizationOptions.defaultSidebarPositions)
+    readonly property string dashboardSidebarSide: root.sidebarSide("dashboard")
+    readonly property string quickSettingsSidebarSide: root.sidebarSide("quicksettings")
+    readonly property var hotCornerIds: PersonalizationOptions.hotCornerIds
+    readonly property var hotCornerActionIds: ["disabled", "overview", "spread"].concat(SidebarPolicy.configTargets())
+    property var hotCornerActions: root.cloneMap(PersonalizationOptions.defaultHotCornerActions)
     property bool desktopCardGridSnapEnabled: true
     property bool desktopCardGridVisibleWhileDragging: true
 
     signal settingsLoaded
 
+    function _localizedOptions(options) {
+        return options.map(option => Object.assign({}, option, { label: I18n.tr(option.label) }));
+    }
+
     function optionExists(options, value) {
-        for (let i = 0; i < options.length; i += 1) {
-            if (options[i].value === value)
-                return true;
-        }
-        return false;
+        return Normalize.optionExists(options, value);
     }
 
     function normalizedOption(options, value, fallback) {
-        return optionExists(options, value) ? value : fallback;
+        return Normalize.normalizedOption(options, value, fallback);
     }
 
     function normalizedTransition(value) {
-        return normalizedOption(root.transitionTypes, value, "fade");
+        return Normalize.normalizedTransition(root.transitionTypes, value);
     }
 
     function normalizedEasingMode(value) {
-        return normalizedOption(root.transitionEasingModes, value, "customBezier");
+        return Normalize.normalizedEasingMode(root.transitionEasingModes, value);
     }
 
     function normalizedEdgePosition(value) {
-        return normalizedOption(root.edgePositions, value, "top");
+        return Normalize.normalizedEdgePosition(root.edgePositions, value);
     }
 
     function normalizedIncluded(raw) {
-        if (!Array.isArray(raw))
-            return root.baseTransitions.slice();
-
-        const result = [];
-        for (let i = 0; i < raw.length; i += 1) {
-            const value = raw[i];
-            if (root.baseTransitions.indexOf(value) !== -1 && result.indexOf(value) === -1)
-                result.push(value);
-        }
-        return result.length > 0 ? result : root.baseTransitions.slice();
+        return Normalize.normalizedIncluded(root.baseTransitions, raw);
     }
 
     function normalizedBezier(raw) {
-        const fallback = [0.43, 1.19, 1, 0.4, 1, 1];
-        if (!Array.isArray(raw) || raw.length < 4)
-            return fallback.slice();
-
-        const source = raw.length === 4 ? [raw[0], raw[1], raw[2], raw[3], 1, 1] : raw;
-        const result = [];
-        for (let i = 0; i < 6; i += 1) {
-            const value = Number(source[i]);
-            result.push(isFinite(value) ? value : fallback[i]);
-        }
-        return result;
+        return Normalize.normalizedBezier(raw);
     }
 
     function cloneMap(map) {
-        const result = {};
-        if (!map)
-            return result;
-
-        for (let key in map)
-            result[key] = map[key];
-        return result;
+        return Normalize.cloneMap(map);
     }
 
     function normalizedStringMap(raw) {
-        const result = {};
-        if (!raw || typeof raw !== "object" || Array.isArray(raw))
-            return result;
-
-        for (let key in raw)
-            result[String(key)] = String(raw[key] || "");
-        return result;
+        return Normalize.normalizedStringMap(raw);
     }
 
     function normalizedCursorTheme(value) {
-        if (typeof value !== "string")
-            return "";
-
-        const result = value.trim();
-        if (result.length > 256 || /[\u0000-\u001f\u007f]/.test(result))
-            return "";
-
-        return result;
+        return Normalize.normalizedCursorTheme(value);
     }
 
     function normalizedMatugenTemplates(raw) {
-        const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-        const result = Object.create(null);
-        for (const id of Object.keys(source)) {
-            if (/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(id) && id !== "quickshell" && typeof source[id]
-                    === "boolean")
-
-                result[id] = source[id];
-        }
-        return result;
+        return Normalize.normalizedMatugenTemplates(raw);
     }
 
     function normalizedFillModeMap(raw, options) {
-        const result = {};
-        if (!raw || typeof raw !== "object" || Array.isArray(raw))
-            return result;
-
-        const validOptions = options || root.desktopFillModes;
-        for (let key in raw)
-            result[String(key)] = normalizedOption(validOptions, raw[key], "Fill");
-        return result;
+        return Normalize.normalizedFillModeMap(raw, options || root.desktopFillModes);
     }
 
-    function normalizedRecentColors(raw) {
-        if (!Array.isArray(raw))
-            return [];
+    property bool _hasUnpersistedPreview: false
 
-        const result = [];
-        for (let i = 0; i < raw.length && result.length < 5; i += 1) {
-            const value = String(raw[i] || "").trim().toLowerCase();
-            if (/^#([0-9a-f]{6}|[0-9a-f]{8})$/.test(value) && result.indexOf(value) === -1)
-                result.push(value);
-        }
-        return result;
-    }
-
-    function setValue(propertyName, value) {
-        if (root[propertyName] === value)
+    function setValue(propertyName, value, persist) {
+        const commit = persist !== false;
+        if (root[propertyName] === value) {
+            if (commit && root._hasUnpersistedPreview)
+                root.save();
             return;
+        }
 
         root[propertyName] = value;
-        root.save();
+        if (commit) {
+            root.save();
+        } else {
+            root._hasUnpersistedPreview = true;
+        }
     }
 
     function setBannerSource(value) {
@@ -999,16 +456,8 @@ Singleton {
             setValue("wallpaperPathDark", value || "");
     }
 
-    function setPerModeWallpaper(value) {
-        setValue("perModeWallpaper", !!value);
-    }
-
     function setPerMonitorWallpaper(value) {
         setValue("perMonitorWallpaper", !!value);
-    }
-
-    function setDesktopWallpaperBackend(value) {
-        setValue("desktopWallpaperBackend", "quickshell");
     }
 
     function setMonitorWallpaper(screenName, value) {
@@ -1049,79 +498,16 @@ Singleton {
         return root.monitorWallpaperFillModes[screenName] || root.wallpaperFillMode;
     }
 
-    function addRecentWallpaperColor(color) {
-        const value = String(color || "").trim().toLowerCase();
-        if (!/^#([0-9a-f]{6}|[0-9a-f]{8})$/.test(value))
-            return;
-
-        const next = [value];
-        const source = normalizedRecentColors(root.recentWallpaperColors);
-        for (let i = 0; i < source.length && next.length < 5; i += 1) {
-            if (source[i] !== value)
-                next.push(source[i]);
-        }
-        root.recentWallpaperColors = next;
-        root.save();
-    }
-
-    function setAutoCycleEnabled(value) {
-        setValue("autoCycleEnabled", !!value);
-    }
-
-    function setAutoCycleMode(value) {
-        setValue("autoCycleMode", value === "time" ? "time" : "interval");
-    }
-
-    function setAutoCycleInterval(value) {
-        setValue("autoCycleInterval", Math.max(5, Math.round(Number(value) || 300)));
-    }
-
-    function setAutoCycleTime(value) {
-        const next = /^([0-1][0-9]|2[0-3]):[0-5][0-9]$/.test(value) ? value : "06:00";
-        setValue("autoCycleTime", next);
-    }
-
     function setWallpaperTransitionType(value) {
         setValue("wallpaperTransitionType", normalizedTransition(value));
     }
 
-    function setIncludedTransitions(values) {
-        root.includedTransitions = normalizedIncluded(values);
-        root.save();
-    }
-
-    function setTransitionIncluded(value, enabled) {
-        if (root.baseTransitions.indexOf(value) === -1)
-            return;
-
-        const next = root.includedTransitions.slice();
-        const index = next.indexOf(value);
-        if (enabled && index === -1)
-            next.push(value);
-
-        if (!enabled && index !== -1)
-            next.splice(index, 1);
-
-        root.setIncludedTransitions(next);
-    }
-
     function normalizedDurationMs(value, fallback) {
-        if (value === null || value === undefined || value === "")
-            return fallback;
-
-        const numberValue = Number(value);
-        return !isFinite(numberValue) ? fallback : Math.max(0, Math.min(5000, Math.round(numberValue)));
+        return Normalize.normalizedDurationMs(value, fallback);
     }
 
     function normalizedBoundedInt(value, fallback, minValue, maxValue) {
-        if (value === null || value === undefined || value === "")
-            return fallback;
-
-        const numberValue = Number(value);
-        if (!isFinite(numberValue))
-            return fallback;
-
-        return Math.max(minValue, Math.min(maxValue, Math.round(numberValue)));
+        return Normalize.normalizedBoundedInt(value, fallback, minValue, maxValue);
     }
 
     function setTransitionDurationMs(value) {
@@ -1137,76 +523,22 @@ Singleton {
         root.save();
     }
 
-    function setTransitionBezierControlPoints(x1, y1, x2, y2) {
-        root.setTransitionBezierCurve([x1, y1, x2, y2, 1, 1]);
-    }
-
     function normalizedBoundedReal(value, fallback, minValue, maxValue) {
-        if (value === null || value === undefined || value === "")
-            return fallback;
-
-        const numberValue = Number(value);
-        if (!isFinite(numberValue))
-            return fallback;
-
-        return Math.max(minValue, Math.min(maxValue, numberValue));
+        return Normalize.normalizedBoundedReal(value, fallback, minValue, maxValue);
     }
 
     function normalizedHorizontalClockAxes(raw) {
-        const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-        const result = {};
-        const names = ["wght", "wdth", "opsz", "GRAD", "ROND", "slnt"];
-        for (let i = 0; i < names.length; i += 1) {
-            const name = names[i];
-            result[name] = root.normalizedBoundedReal(source[name], root.horizontalClockAxisDefaults[name],
-                                                      root.horizontalClockAxisMinimums[name],
-                                                      root.horizontalClockAxisMaximums[name]);
-        }
-        return result;
+        return Normalize.normalizedHorizontalClockAxes(raw, root.horizontalClockAxisDefaults, root.horizontalClockAxisMinimums, root.horizontalClockAxisMaximums);
     }
 
     function normalizedHorizontalClockDigits(raw) {
-        const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-        const result = {};
-        const ids = ["h0", "h1", "separator", "m0", "m1", "ap", "periodM"];
-        const colorRoles = ["primary", "inversePrimary", "custom"];
-        for (let i = 0; i < ids.length; i += 1) {
-            const id = ids[i];
-            const fallback = root.horizontalClockDigitDefaults[id];
-            const candidate = source[id] && typeof source[id] === "object" && !Array.isArray(source[id])
-                  ? source[id] : {};
-            const candidateColor = String(candidate.customColor || "").trim().toLowerCase();
-            const hasCustomColor = /^#([0-9a-f]{6}|[0-9a-f]{8})$/.test(candidateColor);
-            let colorRole = colorRoles.indexOf(candidate.colorRole) !== -1 ? candidate.colorRole :
-                                                                             fallback.colorRole;
-            if (colorRole === "custom" && !hasCustomColor)
-                colorRole = fallback.colorRole;
-
-            result[id] = {
-                "x": root.normalizedBoundedInt(candidate.x, fallback.x, -8, 8),
-                "y": root.normalizedBoundedInt(candidate.y, fallback.y, -6, 6),
-                "rotation": root.normalizedBoundedInt(candidate.rotation, fallback.rotation, -12, 12),
-                "colorRole": colorRole,
-                "customColor": hasCustomColor ? candidateColor : ""
-            };
-        }
-        return result;
+        return Normalize.normalizedHorizontalClockDigits(raw, root.horizontalClockDigitDefaults);
     }
 
     function horizontalClockDigit(id) {
         const defaults = root.horizontalClockDigitDefaults[id];
         const configured = root.horizontalClockDigits[id];
         return configured || defaults;
-    }
-
-    function horizontalClockDigitColor(id) {
-        const digit = root.horizontalClockDigit(id);
-        if (digit.colorRole === "custom" && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(String(digit.customColor
-                                                                                        || "")))
-            return digit.customColor;
-
-        return digit.colorRole === "inversePrimary" ? Appearance.colors.colInversePrimary :
-                                                      Appearance.colors.colPrimary;
     }
 
     function setOverviewEnabled(value) {
@@ -1312,29 +644,15 @@ Singleton {
     }
 
     function isMatugenTemplateEnabled(id) {
-        if (id === "fcitx5") {
-            const t = TemplateService.templateById("fcitx5_theme");
-            if (!t || !t.valid)
-                return false;
-            return root.isMatugenTemplateEnabled("fcitx5_theme") && root.isMatugenTemplateEnabled(
-                        "fcitx5_panel") && root.isMatugenTemplateEnabled("fcitx5_highlight");
-        }
         const template = TemplateService.templateById(id);
         if (!template || !template.valid)
             return false;
         if (Object.prototype.hasOwnProperty.call(root.matugenTemplates, id))
             return root.matugenTemplates[id] === true;
-        return template.origin === "builtin";
+        return false;
     }
 
     function setMatugenTemplateEnabled(id, enabled) {
-        if (id === "fcitx5") {
-            let changed = false;
-            for (const subId of ["fcitx5_theme", "fcitx5_panel", "fcitx5_highlight"]) {
-                changed = root.setMatugenTemplateEnabled(subId, enabled) || changed;
-            }
-            return changed;
-        }
         const template = TemplateService.templateById(id);
         if (!root.ready || !template || !template.valid)
             return false;
@@ -1354,8 +672,11 @@ Singleton {
         const next = root.normalizedMatugenTemplates(root.matugenTemplates);
         let changed = false;
         for (const template of templates) {
+            const required = String(template.compositor || "").trim();
+            if (required !== "" && CompositorDriver.sessionCompositor !== "" && required !== CompositorDriver.sessionCompositor)
+                continue;
             if (!Object.prototype.hasOwnProperty.call(next, template.id)) {
-                next[template.id] = template.origin === "builtin";
+                next[template.id] = false;
                 changed = true;
             }
         }
@@ -1380,16 +701,16 @@ Singleton {
         setValue("cursorTheme", root.normalizedCursorTheme(value));
     }
 
-    function setCursorSize(value) {
-        setValue("cursorSize", root.normalizedBoundedInt(value, 24, 12, 128));
+    function setCursorSize(value, persist) {
+        setValue("cursorSize", root.normalizedBoundedInt(value, 24, 12, 128), persist);
     }
 
     function setCursorHideWhenTyping(value) {
         setValue("cursorHideWhenTyping", typeof value === "boolean" ? value : false);
     }
 
-    function setCursorHideAfterInactiveMs(value) {
-        setValue("cursorHideAfterInactiveMs", root.normalizedBoundedInt(value, 0, 0, 5000));
+    function setCursorHideAfterInactiveMs(value, persist) {
+        setValue("cursorHideAfterInactiveMs", root.normalizedBoundedInt(value, 0, 0, 5000), persist);
     }
 
     function setIconTheme(value) {
@@ -1400,12 +721,16 @@ Singleton {
         setValue("lockScreenStyle", normalizedOption(root.lockScreenStyles, value, "default"));
     }
 
-    function setSettingsPanelStyle(value) {
-        setValue("settingsPanelStyle", normalizedOption(root.settingsPanelStyles, value, "default"));
+    // B9.3: "Show island" is a layout edit, not a separate gate. Adding puts
+    // it back into the middle lane; removing drops it from every lane.
+    function setIslandInLayout(value) {
+        if (value === true)
+            return root.islandInLayout || root.moveBarComponent("island", "middle", root.barLayoutMiddle.length);
+        return root.removeBarComponent("island");
     }
 
-    function setKeystoneStyle(value) {
-        setValue("keystoneStyle", normalizedOption(root.keystoneStyles, value, "bangs"));
+    function setIslandShowAvatar(value) {
+        setIslandEntryOverride("showAvatar", value === true);
     }
 
     function setFontFamily(role, family) {
@@ -1427,8 +752,54 @@ Singleton {
         return true;
     }
 
-    function setShellBackgroundOpacity(value) {
-        setValue("shellBackgroundOpacity", normalizedBoundedReal(value, 1, 0, 1));
+    function setFontRenderType(value) {
+        FontService.setConfiguredRenderType(value);
+        root.save();
+        return true;
+    }
+
+    function setFontHinting(value) {
+        FontService.setConfiguredHinting(value);
+        root.save();
+        return true;
+    }
+
+    function setFontUiWeight(value) {
+        FontService.setConfiguredUiWeight(value);
+        root.save();
+        return true;
+    }
+
+    function setShellBackgroundOpacity(value, persist) {
+        setValue("shellBackgroundOpacity", normalizedBoundedReal(value, 1, 0, 1), persist);
+    }
+
+    function setShellContentTransparency(value, persist) {
+        setValue("shellContentTransparency", normalizedBoundedReal(value, 0.9, 0, 0.95), persist);
+    }
+
+    function setShellCornerRadiusScale(value, persist) {
+        setValue("shellCornerRadiusScale", normalizedBoundedReal(value, 1.0, 0.0, 2.0), persist);
+    }
+
+    function setShellDensityScale(value, persist) {
+        setValue("shellDensityScale", normalizedBoundedReal(value, 1.0, 0.75, 1.25), persist);
+    }
+
+    function setShellMotionScheme(value) {
+        setValue("shellMotionScheme", value === "standard" ? "standard" : "expressive");
+    }
+
+    function setShellReducedMotion(value) {
+        setValue("shellReducedMotion", !!value);
+    }
+
+    function setShellGlobalBorderEnabled(value) {
+        setValue("shellGlobalBorderEnabled", !!value);
+    }
+
+    function setShellGlobalBorderOpacity(value, persist) {
+        setValue("shellGlobalBorderOpacity", normalizedBoundedReal(value, 0.35, 0, 1), persist);
     }
 
     function setShellBlurEnabled(value) {
@@ -1439,22 +810,87 @@ Singleton {
         setValue("shellBlurXray", !!value);
     }
 
+    function setSidebarWidth(value) {
+        setValue("sidebarWidth", normalizedBoundedInt(value, 420, 320, 640));
+    }
+
+    function setSidebarOpacity(value) {
+        const num = Number(value);
+        setValue("sidebarOpacity", !isFinite(num) || num < 0 ? -1 : normalizedBoundedReal(num, 1, 0, 1));
+    }
+
+    function setSidebarBlurEnabled(value) {
+        setValue("sidebarBlurEnabled", value !== false);
+    }
+
+    function setSidebarMediaCardCompact(value) {
+        setValue("sidebarMediaCardCompact", value === true);
+    }
+
+    function setCollapseEmptyNotifications(value) {
+        setValue("collapseEmptyNotifications", value === true);
+    }
+
+    function setNotificationPosition(value) {
+        const valid = ["top-right", "top-left", "top-center", "bottom-right", "bottom-left", "bottom-center"];
+        setValue("notificationPosition", valid.indexOf(String(value)) !== -1 ? String(value) : "top-right");
+    }
+
+    function setNotificationWidth(value) {
+        setValue("notificationWidth", normalizedBoundedInt(value, 380, 280, 560));
+    }
+
+    function setNotificationOpacity(value) {
+        const num = Number(value);
+        setValue("notificationOpacity", !isFinite(num) || num < 0 ? -1 : normalizedBoundedReal(num, 1, 0, 1));
+    }
+
+    function setNotificationTimeoutMs(value) {
+        setValue("notificationTimeoutMs", normalizedBoundedInt(value, 5000, 1000, 30000));
+    }
+
+    function setSpotlightOpacity(value) {
+        const num = Number(value);
+        setValue("spotlightOpacity", !isFinite(num) || num < 0 ? -1 : normalizedBoundedReal(num, 1, 0, 1));
+    }
+
+    function setSpotlightBlurEnabled(value) {
+        setValue("spotlightBlurEnabled", value !== false);
+    }
+
+    function setSpotlightGridColumns(value) {
+        setValue("spotlightGridColumns", normalizedBoundedInt(value, 5, 3, 8));
+    }
+
+    function setSpotlightIconSize(value) {
+        setValue("spotlightIconSize", normalizedBoundedInt(value, 56, 36, 96));
+    }
+
+    function sidebarSide(role) {
+        const entry = SidebarPolicy.role(role);
+        if (!entry)
+            return "";
+        return SidebarPolicy.normalizeSide(root.sidebarPositions[entry.positionKey], entry.defaultSide);
+    }
+
+    function setSidebarSide(role, value) {
+        const entry = SidebarPolicy.role(role);
+        if (!entry)
+            return;
+        const side = SidebarPolicy.normalizeSide(value, entry.defaultSide);
+        if (side === root.sidebarSide(entry.id))
+            return;
+        const next = root.cloneMap(root.sidebarPositions);
+        next[entry.positionKey] = side;
+        setValue("sidebarPositions", next);
+    }
+
     function setDashboardSidebarSide(value) {
-        const side = SidebarPolicy.normalizeSide(value, "left");
-        if (side !== root.dashboardSidebarSide)
-            setValue("sidebarPositions", {
-                         dashboard: side,
-                         quickSettings: root.quickSettingsSidebarSide
-                     });
+        root.setSidebarSide("dashboard", value);
     }
 
     function setQuickSettingsSidebarSide(value) {
-        const side = SidebarPolicy.normalizeSide(value, "right");
-        if (side !== root.quickSettingsSidebarSide)
-            setValue("sidebarPositions", {
-                         dashboard: root.dashboardSidebarSide,
-                         quickSettings: side
-                     });
+        root.setSidebarSide("quicksettings", value);
     }
 
     function setKeepSidebarsLoaded(value) {
@@ -1462,14 +898,7 @@ Singleton {
     }
 
     function normalizedHotCornerActions(value) {
-        const source = value && typeof value === "object" ? value : {};
-        const result = {};
-        for (const corner of root.hotCornerIds) {
-            const action = source[corner];
-            result[corner] = root.hotCornerActionIds.indexOf(action) >= 0 ? action : corner === "top-left"
-                                                                            ? "overview" : "disabled";
-        }
-        return result;
+        return Normalize.normalizedHotCornerActions(value, root.hotCornerIds, root.hotCornerActionIds);
     }
 
     function setHotCornerAction(corner, action) {
@@ -1488,282 +917,616 @@ Singleton {
         setValue("desktopCardGridVisibleWhileDragging", !!value);
     }
 
-    function setBarPosition(value) {
-        setValue("barPosition", normalizedEdgePosition(value));
-    }
-
-    function normalizedBarComponents(raw, excluded) {
-        const source = Array.isArray(raw) ? raw : [];
-        const blocked = excluded || [];
-        const result = [];
-        for (let index = 0; index < source.length; index += 1) {
-            const componentId = String(source[index] || "");
-            if (root.barComponentIds.indexOf(componentId) === -1 || blocked.indexOf(componentId) !== -1
-                    || result.indexOf(componentId) !== -1)
-                continue;
-
-            result.push(componentId);
-        }
-        return result;
-    }
-
-    function normalizedBarLayout(leading, trailing, useDefaults) {
-        const normalizedLeading = root.normalizedBarComponents(useDefaults ? root.defaultBarLeadingComponents :
-                                                                             leading, []);
-        const normalizedTrailing = root.normalizedBarComponents(useDefaults
-                                                                ? root.defaultBarTrailingComponents : trailing,
-                                                                normalizedLeading);
-        return {
-            "leading": normalizedLeading,
-            "trailing": normalizedTrailing
-        };
-    }
-
-    function barZoneComponents(zone) {
-        return zone === "leading" ? root.barLeadingComponents : zone === "trailing"
-                                    ? root.barTrailingComponents : [];
-    }
-
-    function moveBarComponent(componentId, targetZone, targetIndex) {
-        const id = String(componentId || "");
-        if (root.barComponentIds.indexOf(id) === -1 || (targetZone !== "leading" && targetZone
-                                                        !== "trailing"))
-            return false;
-
-        const leading = root.normalizedBarComponents(root.barLeadingComponents, []).filter(value => {
-            return value !== id;
-        });
-        const trailing = root.normalizedBarComponents(root.barTrailingComponents, leading).filter(value => {
-            return value !== id;
-        });
-        const target = targetZone === "leading" ? leading : trailing;
-        const numericIndex = Number(targetIndex);
-        const insertionIndex = isFinite(numericIndex) ? Math.max(0, Math.min(target.length, Math.round(
-                                                                                 numericIndex))) :
-                                                        target.length;
-        target.splice(insertionIndex, 0, id);
-        root.barLeadingComponents = leading;
-        root.barTrailingComponents = trailing;
-        root.barLayoutLeft = root.normalizedBarLayoutIds(leading);
-        root.barLayoutRight = root.normalizedBarLayoutIds(trailing);
-        if (root.barLayoutMiddle.indexOf(id) !== -1) {
-            root.barLayoutMiddle = root.barLayoutMiddle.filter(item => item !== id);
-        }
-        root.save();
-        return true;
-    }
-
-    function removeBarComponent(componentId) {
-        const id = String(componentId || "");
-        if (root.barComponentIds.indexOf(id) === -1)
-            return false;
-
-        const leading = root.barLeadingComponents.filter(value => {
-            return value !== id;
-        });
-        const trailing = root.barTrailingComponents.filter(value => {
-            return value !== id;
-        });
-        const inMiddle = root.barLayoutMiddle.indexOf(id) !== -1;
-        if (leading.length === root.barLeadingComponents.length && trailing.length
-                === root.barTrailingComponents.length && !inMiddle)
-            return false;
-
-        root.barLeadingComponents = root.normalizedBarComponents(leading, []);
-        root.barTrailingComponents = root.normalizedBarComponents(trailing, root.barLeadingComponents);
-        root.barLayoutLeft = root.normalizedBarLayoutIds(root.barLeadingComponents);
-        root.barLayoutRight = root.normalizedBarLayoutIds(root.barTrailingComponents);
-        if (inMiddle) {
-            root.barLayoutMiddle = root.barLayoutMiddle.filter(item => item !== id);
-        }
-        root.save();
-        return true;
-    }
-
-    function toggleBarComponent(componentId, zone) {
-        if (zone !== "leading" && zone !== "trailing")
-            return false;
-
-        if (root.barZoneComponents(zone).indexOf(componentId) !== -1)
-            return root.removeBarComponent(componentId);
-
-        return root.moveBarComponent(componentId, zone, root.barZoneComponents(zone).length);
-    }
-
-    // The drag layout only accepts widgets the bar actually renders. The set is
-    // exactly BarComponentLoader's dispatch table, so ids the project has not
-    // implemented are rejected rather than silently stored and ignored.
-    readonly property var barLayoutAllowedIds: root.barComponentIds
-
-    function arraysEqual(first, second) {
-        if (!Array.isArray(first) || !Array.isArray(second) || first.length !== second.length)
-            return false;
-
-        for (let i = 0; i < first.length; i += 1) {
-            if (first[i] !== second[i])
+    // D4c: bar-level axes write through the configs entry (clone-edit-
+    // reassign + save, the D4a lane machinery). The normalize helpers are
+    // the same ones normalizeBarAxes applies on load, so a write can never
+    // smuggle an out-of-range value into storage.
+    function setBarAxis(key, value) {
+        return root.withBarConfigs(config => {
+            if (config.axes[key] === value)
                 return false;
-        }
-        return true;
+            config.axes[key] = value;
+            return true;
+        });
     }
 
-    function normalizedBarLayoutIds(raw) {
-        if (!Array.isArray(raw))
-            return [];
-
-        const seen = {};
-        const out = [];
-        raw.forEach(id => {
-            const candidate = String(id || "");
-            if (root.barLayoutAllowedIds.indexOf(candidate) === -1 || seen[candidate])
-                return;
-
-            seen[candidate] = true;
-            out.push(candidate);
+    // D4g 批四: lanes that equal the CURRENT orientation's defaults are
+    // "not customized" — a position flip re-resolves them from the
+    // incoming orientation's defaults (top<->rail swaps the lane set
+    // live; a customized bar keeps its lanes).
+    function barLanesMatchOrientationDefaults() {
+        const config = root.activeBarConfig();
+        if (!config)
+            return false;
+        const defaults = root.defaultBarLayoutsFor(config.axes.position);
+        const usedSingletons = [];
+        return ["left", "middle", "right"].every(zone => {
+            const mine = config.lanes[zone].map(root.serializeBarEntry);
+            const stock = root.normalizeLaneEntries(defaults[zone], zone, usedSingletons, config.id).map(root.serializeBarEntry);
+            return JSON.stringify(mine) === JSON.stringify(stock);
         });
-        return out;
+    }
+
+    function setBarPosition(value) {
+        const stock = root.barLanesMatchOrientationDefaults();
+        const changed = root.setBarAxis("position", normalizedEdgePosition(value));
+        if (changed && stock)
+            root.resetBarLanes();
+        return changed;
+    }
+
+    function setBarBackplate(value) {
+        setBarAxis("backplate", value === true);
+    }
+
+    function setBarLanePill(value) {
+        setBarAxis("lanePill", value === true);
+    }
+
+    function setBarTint(value) {
+        setBarAxis("tint", value === true);
+    }
+
+    function setBarWidgetStyle(value) {
+        const style = String(value);
+        setBarAxis("widgetStyle", BarDefaults.WIDGET_STYLES.indexOf(style) !== -1 ? style : BarDefaults.DEFAULTS.widgetStyle);
+    }
+
+    function setBarHoverHighlight(value) {
+        setBarAxis("hoverHighlight", value !== false);
+    }
+
+    function setBarCapsuleRadius(value) {
+        setBarAxis("capsuleRadius", BarDefaults.CAPSULE_RADII.indexOf(String(value)) !== -1 ? String(value) : BarDefaults.DEFAULTS.capsuleRadius);
+    }
+
+    function setBarWidgetRadius(value) {
+        setBarAxis("widgetRadius", root.clampedBarSentinelInt(value, BarDefaults.DEFAULTS.widgetRadius, 0, 32));
+    }
+
+    function setBarShellMode(value) {
+        const raw = String(value || "");
+        const mode = BarDefaults.SHELL_MODES.indexOf(raw) !== -1 ? raw : BarDefaults.DEFAULTS.shellMode;
+        return root.withBarConfigs(config => {
+            let changed = false;
+            if (config.axes.shellMode !== mode) {
+                config.axes.shellMode = mode;
+                changed = true;
+            }
+            if (mode === "floating" && config.axes.edgeMargin <= 0) {
+                config.axes.edgeMargin = 8;
+                changed = true;
+            } else if (mode === "standard" && config.axes.edgeMargin !== 0) {
+                config.axes.edgeMargin = 0;
+                changed = true;
+            }
+            return changed;
+        });
+    }
+
+    function setBarFrameThickness(value) {
+        setBarAxis("frameThickness", root.clampedBarInt(value, 4, 32, BarDefaults.DEFAULTS.frameThickness));
+    }
+
+    function setBarFrameRadius(value) {
+        setBarAxis("frameRadius", root.clampedBarInt(value, 0, 32, BarDefaults.DEFAULTS.frameRadius));
+    }
+
+    function setBarOuterCorners(value) {
+        setBarAxis("outerCorners", value !== false);
+    }
+
+    function setBarShadowEnabled(value) {
+        setBarAxis("shadowEnabled", value === true);
+    }
+
+    function setBarShadowOpacity(value) {
+        const numeric = Number(value);
+        setBarAxis("shadowOpacity", isFinite(numeric) ? Math.max(0.05, Math.min(1, Math.round(numeric * 100) / 100)) : BarDefaults.DEFAULTS.shadowOpacity);
+    }
+
+    function setBarNonExclusive(value) {
+        setBarAxis("nonExclusive", value === true);
+    }
+
+    function setBarAutoShowDelay(value) {
+        setBarAxis("autoShowDelay", root.clampedBarInt(value, 0, 1000, BarDefaults.DEFAULTS.autoShowDelay));
+    }
+
+    function setBarHideOnOverview(value) {
+        setBarAxis("hideOnOverview", value === true);
+    }
+
+    function setBarBleedInset(value) {
+        setBarAxis("bleedInset", value === true);
+    }
+
+    function setBarReverseScroll(value) {
+        setBarAxis("reverseScroll", value === true);
+    }
+
+    function setBarScrollWrap(value) {
+        setBarAxis("scrollWrap", value !== false);
+    }
+
+    function normalizedBarCommandList(raw) {
+        return Normalize.normalizedBarCommandList(raw);
+    }
+
+    function setBarMiddleClickAction(value) {
+        setBarAxis("middleClickAction", BarDefaults.CLICK_ACTIONS.indexOf(String(value)) !== -1 ? String(value) : "none");
+    }
+
+    function setBarMiddleClickCommand(value) {
+        setBarAxis("middleClickCommand", root.normalizedBarCommandList(value));
+    }
+
+    function setBarRightClickAction(value) {
+        setBarAxis("rightClickAction", BarDefaults.CLICK_ACTIONS.indexOf(String(value)) !== -1 ? String(value) : "none");
+    }
+
+    function setBarRightClickCommand(value) {
+        setBarAxis("rightClickCommand", root.normalizedBarCommandList(value));
+    }
+
+    function setBarGroupColor(value) {
+        const str = String(value || "");
+        setBarAxis("groupColor", BarDefaults.isCustomColor(str) ? str : normalizedOption(root.barGroupColorOptions, str, "layer1"));
+    }
+
+    function setBarAutoHide(value) {
+        setBarAxis("autoHide", value === true);
+    }
+
+    // D4h behavior additions (bar-config.md D4h). The three-state picker
+    // routes through setBarAutoHideMode; each setter stays single-key so the
+    // sparse writer sees one deviation per axis.
+    function setBarAutoHideSmart(value) {
+        setBarAxis("autoHideSmart", value === true);
+    }
+
+    function setBarPushWindows(value) {
+        setBarAxis("pushWindows", value === true);
+    }
+
+    function setBarSuperReveal(value) {
+        setBarAxis("superReveal", value === true);
+    }
+
+    function setBarPeekOnWorkspaceSwitch(value) {
+        setBarAxis("peekOnWorkspaceSwitch", value === true);
+    }
+
+    // "off" | "on" | "smart" -> the two storage keys. setBarAxis already
+    // minimal-writes, so a mode flip costs at most two deviations.
+    function setBarAutoHideMode(mode) {
+        setBarAutoHide(mode === "on" || mode === "smart");
+        setBarAutoHideSmart(mode === "smart");
+    }
+
+    function setBarScreenList(value) {
+        setBarAxis("screenList", root.normalizedScreenList(Array.isArray(value) ? value : []));
+    }
+
+    function setBarThickness(value) {
+        setBarAxis("barThickness", root.clampedBarInt(value, 20, 64, root.defaultBarThickness));
+    }
+
+    function setBarVerticalThickness(value) {
+        setBarAxis("verticalThickness", root.clampedBarInt(value, 20, 64, root.defaultBarVerticalThickness));
+    }
+
+    function setBarEdgeMargin(value) {
+        const margin = root.normalizedBoundedInt(value, BarDefaults.DEFAULTS.edgeMargin, 0, 48);
+        return root.withBarConfigs(config => {
+            let changed = false;
+            if (config.axes.edgeMargin !== margin) {
+                config.axes.edgeMargin = margin;
+                changed = true;
+            }
+            if (config.axes.shellMode !== "framed") {
+                const targetMode = margin > 0 ? "floating" : "standard";
+                if (config.axes.shellMode !== targetMode) {
+                    config.axes.shellMode = targetMode;
+                    changed = true;
+                }
+            }
+            return changed;
+        });
+    }
+
+    function setBarInnerMargin(value) {
+        setBarAxis("innerMargin", root.normalizedBoundedInt(value, BarDefaults.DEFAULTS.innerMargin, 0, 48));
+    }
+
+    function setBarSideMargin(value) {
+        setBarAxis("sideMargin", root.clampedBarSentinelInt(value, -1, 0, 96));
+    }
+
+    // D4c named axis setters (the settings page calls these; every value
+    // passes the same clamps as the load normalizer, so storage can never
+    // hold an out-of-range value no matter which door wrote it).
+    function setBarSideMarginPercent(value) {
+        setBarAxis("sideMarginPercent", root.normalizedBoundedInt(value, 0, 0, 49));
+    }
+
+    function setBarSpacing(value) {
+        setBarAxis("spacing", root.clampedBarSentinelInt(value, -1, 0, 64));
+    }
+
+    function setBarInnerPadding(value) {
+        setBarAxis("innerPadding", root.clampedBarSentinelInt(value, -1, 0, 64));
+    }
+
+    function setBarWidgetPadding(value) {
+        setBarAxis("widgetPadding", root.clampedBarSentinelInt(value, -1, 0, 32));
+    }
+
+    function setBarSquareCorners(value) {
+        setBarAxis("squareCorners", value === true);
+    }
+
+    function setBarRadius(value) {
+        setBarAxis("radius", root.clampedBarSentinelInt(value, -1, 0, 32));
+    }
+
+    function setBarFontScale(value) {
+        const numeric = Number(value);
+        setBarAxis("fontScale", isFinite(numeric) ? Math.max(0.5, Math.min(2.0, Math.round(numeric * 100) / 100)) : 1);
+    }
+
+    function setBarIconScale(value) {
+        const numeric = Number(value);
+        setBarAxis("iconScale", isFinite(numeric) ? Math.max(0.5, Math.min(2.0, Math.round(numeric * 100) / 100)) : 1);
+    }
+
+    function setBarFontFamily(value) {
+        const str = typeof value === "string" ? value.trim() : "";
+        setBarAxis("fontFamily", str.length <= 128 ? str : "");
+    }
+
+    function setBarFontWeight(value) {
+        const allowed = [-1, 300, 400, 500, 600, 700, 800];
+        const numeric = Math.round(Number(value));
+        setBarAxis("fontWeight", allowed.indexOf(numeric) !== -1 ? numeric : -1);
+    }
+
+    function applyBarDensityPreset(level) {
+        const preset = DensityPresets.values("bar", String(level || ""));
+        const keys = Object.keys(preset);
+        if (keys.length === 0)
+            return false;
+        return root.withBarConfigs(config => {
+            let changed = false;
+            keys.forEach(key => {
+                if (config.axes[key] !== preset[key]) {
+                    config.axes[key] = preset[key];
+                    changed = true;
+                }
+            });
+            return changed;
+        });
+    }
+
+    function setBarOpacity(value) {
+        const numeric = Number(value);
+        setBarAxis("barOpacity", isFinite(numeric) ? Math.max(0, Math.min(1, Math.round(numeric * 100) / 100)) : 1);
+    }
+
+    function setBarBlurEnabled(value) {
+        setBarAxis("blurEnabled", value !== false);
+    }
+
+    function setBarSurfaceColor(value) {
+        setBarAxis("surfaceColor", typeof value === "string" && value.length > 0 && value.length <= 32 ? value : "default");
+    }
+
+    function setBarSurfaceTransparency(value) {
+        const numeric = Number(value);
+        setBarAxis("surfaceTransparency", !isFinite(numeric) || numeric < 0 ? -1 : Math.max(0, Math.min(1, Math.round(numeric * 100) / 100)));
+    }
+
+    function setBarBorderEnabled(value) {
+        setBarAxis("borderEnabled", value === true);
+    }
+
+    function setBarBorderThickness(value) {
+        setBarAxis("borderThickness", root.clampedBarInt(value, 0, 4, 1));
+    }
+
+    function setBarWidgetTransparency(value) {
+        const numeric = Number(value);
+        setBarAxis("widgetTransparency", !isFinite(numeric) || numeric >= 1 ? 1 : Math.max(0, Math.min(1, Math.round(numeric * 100) / 100)));
+    }
+
+    function setBarCapsuleVerticalInset(value) {
+        setBarAxis("capsuleVerticalInset", root.clampedBarInt(value, 0, 12, BarDefaults.DEFAULTS.capsuleVerticalInset));
+    }
+
+    function setBarWidgetTextColor(value) {
+        const str = typeof value === "string" ? value.trim() : "";
+        setBarAxis("widgetTextColor", str.length > 0 && str.length <= 32 ? str : "default");
+    }
+
+    function setBarLengthMode(value) {
+        setBarAxis("lengthMode", BarDefaults.LENGTH_MODES.indexOf(String(value)) !== -1 ? String(value) : "full");
+    }
+
+    function setBarLeftScrollAction(value) {
+        setBarAxis("leftScrollAction", BarDefaults.SCROLL_ACTIONS.indexOf(String(value)) !== -1 ? String(value) : "brightness");
+    }
+
+    function setBarRightScrollAction(value) {
+        setBarAxis("rightScrollAction", BarDefaults.SCROLL_ACTIONS.indexOf(String(value)) !== -1 ? String(value) : "volume");
+    }
+
+    function setBarShowScrollHints(value) {
+        setBarAxis("showScrollHints", value !== false);
+    }
+
+    function setBarWidgetOutlineEnabled(value) {
+        setBarAxis("widgetOutlineEnabled", value === true);
+    }
+
+    function setBarWidgetOutlineColor(value) {
+        setBarAxis("widgetOutlineColor", typeof value === "string" && value !== "" ? value : "outline");
+    }
+
+    function setBarWidgetOutlineOpacity(value) {
+        const numeric = Number(value);
+        setBarAxis("widgetOutlineOpacity", isFinite(numeric) ? Math.max(0.1, Math.min(1, numeric)) : 1);
+    }
+
+    function setBarWidgetOutlineThickness(value) {
+        setBarAxis("widgetOutlineThickness", root.clampedBarInt(value, 0, 4, 1));
+    }
+
+    // D4d behavior axes (bar-config.md D4d). Same clamps as the load
+    // normalizer; the lane overflow default takes the Nyxuri lane names.
+    function setBarAutoHideDelay(value) {
+        setBarAxis("autoHideDelay", root.clampedBarInt(value, 0, 2000, 0));
+    }
+
+    function setBarAutoHideStrict(value) {
+        setBarAxis("autoHideStrict", value === true);
+    }
+
+    function setBarHideOnFullscreen(value) {
+        setBarAxis("hideOnFullscreen", value === true);
+    }
+
+    function setBarClickThrough(value) {
+        setBarAxis("clickThrough", value === true);
+    }
+
+    function setBarHoverPopouts(value) {
+        setBarAxis("hoverPopouts", value !== false);
+    }
+
+    function setBarHoverPopoutDelay(value) {
+        setBarAxis("hoverPopoutDelay", root.clampedBarInt(value, 0, 1000, 150));
+    }
+
+    function setBarLaneOverflowMode(lane, value) {
+        const zone = ["left", "middle", "right"].indexOf(lane) !== -1 ? lane : "";
+        if (!zone)
+            return;
+        setBarAxis(zone + "OverflowMode", normalizedOption(BarDefaults.LANE_OVERFLOW_MODES, value, "auto"));
+    }
+
+    function selectBar(barId) {
+        const id = String(barId || "");
+        if (id === "" || !root.barConfigById(id))
+            root.selectedBarId = "";
+        else
+            root.selectedBarId = id;
+    }
+
+    function resetBarWidgetOverrides(uid) { return PersonalizationBar.resetBarWidgetOverrides(uid); }
+    function resetBarLanes() { return PersonalizationBar.resetBarLanes(); }
+    // Sentinel axes (-1 = follow the style baseline) or bounded ints; the
+    // shared clamp for the D4c geometry axes.
+    function clampedBarSentinelInt(value, fallback, min, max) {
+        if (value === -1)
+            return -1;
+        return Normalize.normalizedBoundedInt(value, fallback, min, max);
+    }
+
+    function clampedBarInt(value, min, max, fallback) {
+        return Normalize.clampedInt(value, min, max, fallback);
+    }
+
+    function setBarEntryStyle(uid, key, value) { return PersonalizationBar.setBarEntryStyle(uid, key, value); }
+    function resetBarEntryStyle(uid) {
+        if (!uid)
+            return;
+        const keys = ["color", "iconColor", "textColor", "borderColor", "opacity", "radius", "borderWidth", "padding", "verticalInset", "fontScale", "iconScale"];
+        root.withBarConfigForUid(uid, config => {
+            let changed = false;
+            root.forEachEntryRecursive(config, entry => {
+                if (entry.uid !== uid)
+                    return;
+                keys.forEach(key => {
+                    if (entry.overrides[key] !== undefined) {
+                        delete entry.overrides[key];
+                        changed = true;
+                    }
+                });
+            });
+            return changed;
+        });
+    }
+
+    // ---- D4a bar lane entry machinery -----------------------------------
+    // barConfigs is the truth; every mutation clones, edits and reassigns
+    // so the derived views (barLayout*, barLayoutEntries*) re-evaluate off a
+    // single reference change. uids are session identity only — they are
+    // never persisted (the minimal writer serializes entries without them),
+    // so they only need to be unique within one bar, not stable across
+    // restarts.
+
+    function defaultBarConfigs() { return PersonalizationBar.defaultBarConfigs(); }
+    function normalizeBarConfigs(rawConfigs) { return PersonalizationBar.normalizeBarConfigs(rawConfigs); }
+    function normalizeBarAxes(raw) { return PersonalizationBar.normalizeBarAxes(raw); }
+    function normalizeConfigLanes(rawLanes, sharedSingletons, barId, position) { return PersonalizationBar.normalizeConfigLanes(rawLanes, sharedSingletons, barId, position); }
+    function normalizeSingleEntry(raw, uidString, usedSingletons, scope, zone, isNested) { return PersonalizationBar.normalizeSingleEntry(raw, uidString, usedSingletons, scope, zone, isNested); }
+    function normalizeLaneEntries(rawLane, zone, usedSingletons, barScope) { return PersonalizationBar.normalizeLaneEntries(rawLane, zone, usedSingletons, barScope); }
+    function serializeBarEntry(entry) { return PersonalizationBar.serializeBarEntry(entry); }
+    function sparseBarConfigs() { return PersonalizationBar.sparseBarConfigs(); }
+    function barConfigsEqual(left, right) { return PersonalizationBar.barConfigsEqual(left, right); }
+    function barEntriesEqual(left, right) { return PersonalizationBar.barEntriesEqual(left, right); }
+    function sparseBarConfigEntry(truth, fallback) { return PersonalizationBar.sparseBarConfigEntry(truth, fallback); }
+    function barConfigById(id) { return PersonalizationBar.barConfigById(id); }
+    function activeBarConfig() { return PersonalizationBar.activeBarConfig(); }
+    function laneEntries(zone) { return PersonalizationBar.laneEntries(zone); }
+    function laneIds(zone) { return PersonalizationBar.laneIds(zone); }
+    function barLayoutEnabledIds(zone) { return PersonalizationBar.barLayoutEnabledIds(zone); }
+    function anyBarUsesWidget(widgetId) { return PersonalizationBar.anyBarUsesWidget(widgetId); }
+    function islandEntry() { return PersonalizationBar.islandEntry(); }
+    function setIslandEntryOverride(key, value) { return PersonalizationBar.setIslandEntryOverride(key, value); }
+    function capsuleMembers(entry) { return PersonalizationBar.capsuleMembers(entry); }
+    function barConfigsForLookup() { return PersonalizationBar.barConfigsForLookup(); }
+    function barConfigIdForUid(uid) { return PersonalizationBar.barConfigIdForUid(uid); }
+    function withBarConfigForUid(uid, mutator) { return PersonalizationBar.withBarConfigForUid(uid, mutator); }
+    function barEntryZone(uid) { return PersonalizationBar.barEntryZone(uid); }
+    function barEntryByUid(uid, barId) { return PersonalizationBar.barEntryByUid(uid, barId); }
+    function barEntryParentGroupUid(uid, barId) { return PersonalizationBar.barEntryParentGroupUid(uid, barId); }
+    function canonicalZone(zone) { return PersonalizationBar.canonicalZone(zone); }
+    function withBarConfigs(mutator) { return PersonalizationBar.withBarConfigs(mutator); }
+    function withBarConfig(barId, mutator) { return PersonalizationBar.withBarConfig(barId, mutator); }
+    function singletonIdsInUse(configs, exceptConfig, exceptZone) { return PersonalizationBar.singletonIdsInUse(configs, exceptConfig, exceptZone); }
+
+    function syncPluginSingletonIds() {
+        const rows = PluginRegistry.barWidgets || [];
+        const ids = [];
+        for (let i = 0; i < rows.length; i++) {
+            if (rows[i] && rows[i].singleton === true)
+                ids.push(rows[i].id);
+        }
+        BarWidgetDefaults.setPluginSingletonIds(ids);
+    }
+
+    Connections {
+        target: PluginRegistry
+
+        function onPluginsChanged() {
+            root.syncPluginSingletonIds();
+        }
+    }
+    function setBarLayouts(left, middle, right) { return PersonalizationBar.setBarLayouts(left, middle, right); }
+    function setBarLaneEntries(zone, entries) { return PersonalizationBar.setBarLaneEntries(zone, entries); }
+    function forEachEntryRecursive(config, callback) { return PersonalizationBar.forEachEntryRecursive(config, callback); }
+    function setBarEntryEnabled(uid, enabled) { return PersonalizationBar.setBarEntryEnabled(uid, enabled); }
+    function setBarEntryOverride(uid, key, value) { return PersonalizationBar.setBarEntryOverride(uid, key, value); }
+    function moveBarComponent(componentId, targetZone, targetIndex) { return PersonalizationBar.moveBarComponent(componentId, targetZone, targetIndex); }
+    function removeBarComponent(componentId) { return PersonalizationBar.removeBarComponent(componentId); }
+    function addBarEntry(zone, widgetId, index, targetGroupUid) { return PersonalizationBar.addBarEntry(zone, widgetId, index, targetGroupUid); }
+    function addBarEntryToGroup(groupUid, widgetId, index) { return PersonalizationBar.addBarEntryToGroup(groupUid, widgetId, index); }
+    function moveBarEntry(uid, zone, index, targetGroupUid) { return PersonalizationBar.moveBarEntry(uid, zone, index, targetGroupUid); }
+    function removeBarEntry(uid) { return PersonalizationBar.removeBarEntry(uid); }
+    function toggleBarEntryEnabled(uid) { return PersonalizationBar.toggleBarEntryEnabled(uid); }
+    function createBarCapsuleGroup(zone, index, memberIdsOrUids) { return PersonalizationBar.createBarCapsuleGroup(zone, index, memberIdsOrUids); }
+    function groupBarEntriesInZone(zone, uids) { return PersonalizationBar.groupBarEntriesInZone(zone, uids); }
+    function groupEntryWithAdjacent(uid) { return PersonalizationBar.groupEntryWithAdjacent(uid); }
+    function ungroupBarCapsuleGroup(groupUid) { return PersonalizationBar.ungroupBarCapsuleGroup(groupUid); }
+    function ejectFromBarCapsuleGroup(uid) { return PersonalizationBar.ejectFromBarCapsuleGroup(uid); }
+    function setBarCapsuleGroupStyle(groupUid, key, value) { return PersonalizationBar.setBarCapsuleGroupStyle(groupUid, key, value); }
+    function resetBarCapsuleGroupStyle(groupUid) { return PersonalizationBar.resetBarCapsuleGroupStyle(groupUid); }
+    function addBarConfig(name) { return PersonalizationBar.addBarConfig(name); }
+    function deleteBarConfig(barId) { return PersonalizationBar.deleteBarConfig(barId); }
+    function setBarEnabled(barId, enabled) { return PersonalizationBar.setBarEnabled(barId, enabled); }
+    function renameBarConfig(barId, name) { return PersonalizationBar.renameBarConfig(barId, name); }
+    function barLayoutStateJson() { return PersonalizationBar.barLayoutStateJson(); }
+    function arraysEqual(first, second) {
+        return Normalize.arraysEqual(first, second);
+    }
+
+    // Tray pin list: ids are opaque DBus names, so only blank/duplicate entries
+    // are rejected here — validating against SystemTray.items would drop pins
+    // for clients that are not running right now.
+    // B9.7 screen filter: deduped non-empty monitor names. An empty array
+    // means "every screen"; unknown names simply never match at the window
+    // (Bar.qml falls back to all screens in that case).
+    function normalizedScreenList(raw) {
+        return Normalize.uniqueStrings(raw, false);
+    }
+
+    function normalizedTrayPinnedItems(raw) {
+        return Normalize.uniqueStrings(raw, false);
+    }
+
+    function setBarTrayPinnedItems(value) {
+        const next = root.normalizedTrayPinnedItems(value);
+        if (root.arraysEqual(root.barTrayPinnedItems, next))
+            return;
+        root.barTrayPinnedItems = next;
+        root.save();
+    }
+
+    function normalizedBlockedMediaPlayers(raw) {
+        return Normalize.uniqueStrings(raw, true);
+    }
+
+    function setBarMediaBlockBrowsers(value) {
+        const next = value === true;
+        if (root.barMediaBlockBrowsers === next)
+            return;
+        root.barMediaBlockBrowsers = next;
+        root.save();
+    }
+
+    function setBarMediaBlockedPlayers(value) {
+        const next = root.normalizedBlockedMediaPlayers(value);
+        if (root.arraysEqual(root.barMediaBlockedPlayers, next))
+            return;
+        root.barMediaBlockedPlayers = next;
+        root.save();
     }
 
     // Orchestrated write for the three-lane bar layout. The UI calls this instead
     // of assigning the properties directly, so the schema change goes through the
     // settings backend and only persists when an array actually changed.
-    function setBarLayouts(left, middle, right) {
-        const nextLeft = root.normalizedBarLayoutIds(left);
-        const nextMiddle = root.normalizedBarLayoutIds(middle);
-        const nextRight = root.normalizedBarLayoutIds(right);
-        let changed = false;
-        if (!root.arraysEqual(nextLeft, root.barLayoutLeft)) {
-            root.barLayoutLeft = nextLeft;
-            changed = true;
+    // (D4c thickness/margin setters live with the bar-axis writers above.)
+    function setKeyboardIndicators(patch) {
+        const allowed = {
+            "showPopup": "keyboardShowPopup",
+            "popup.layout": "keyboardPopupLayout",
+            "popup.caps": "keyboardPopupCaps",
+            "popup.num": "keyboardPopupNum"
+        };
+        for (const key in patch) {
+            if (Object.prototype.hasOwnProperty.call(allowed, key))
+                root[allowed[key]] = !!patch[key];
         }
-        if (!root.arraysEqual(nextMiddle, root.barLayoutMiddle)) {
-            root.barLayoutMiddle = nextMiddle;
-            changed = true;
-        }
-        if (!root.arraysEqual(nextRight, root.barLayoutRight)) {
-            root.barLayoutRight = nextRight;
-            changed = true;
-        }
-        if (changed) {
-            root.barLeadingComponents = nextLeft.slice();
-            const combinedTrailing = [];
-            nextMiddle.forEach(id => {
-                if (id !== "clock" && combinedTrailing.indexOf(id) === -1 && nextLeft.indexOf(id) === -1)
-                    combinedTrailing.push(id);
-            });
-            nextRight.forEach(id => {
-                if (combinedTrailing.indexOf(id) === -1 && nextLeft.indexOf(id) === -1)
-                    combinedTrailing.push(id);
-            });
-            root.barTrailingComponents = combinedTrailing;
-            root.save();
-        }
-
-        return changed;
-    }
-
-    function normalizedQuickSettingsComponents(raw) {
-        const source = Array.isArray(raw) ? raw : root.defaultQuickSettingsComponents;
-        const result = [];
-        for (let index = 0; index < source.length; index += 1) {
-            const componentId = String(source[index] || "");
-            if (root.quickSettingsComponentIds.indexOf(componentId) === -1 || result.indexOf(componentId) !==
-                    -1)
-                continue;
-
-            result.push(componentId);
-        }
-        return result;
-    }
-
-    function moveQuickSettingsComponent(componentId, targetIndex) {
-        const id = String(componentId || "");
-        if (root.quickSettingsComponentIds.indexOf(id) === -1)
-            return false;
-
-        const components = root.normalizedQuickSettingsComponents(root.quickSettingsComponents).filter(value
-                                                                                                       => {
-                                                                                                           return value
-                                                                                                                   !== id;
-                                                                                                       });
-        const numericIndex = Number(targetIndex);
-        const insertionIndex = isFinite(numericIndex) ? Math.max(0, Math.min(components.length, Math.round(
-                                                                                 numericIndex))) :
-                                                        components.length;
-        components.splice(insertionIndex, 0, id);
-        root.quickSettingsComponents = components;
         root.save();
-        return true;
     }
 
-    function removeQuickSettingsComponent(componentId) {
-        const id = String(componentId || "");
-        const components = root.quickSettingsComponents.filter(value => {
-            return value !== id;
+    function setKeyboardShowPopup(value) {
+        root.setKeyboardIndicators({
+            "showPopup": value
         });
-        if (components.length === root.quickSettingsComponents.length)
-            return false;
-
-        root.quickSettingsComponents = root.normalizedQuickSettingsComponents(components);
-        root.save();
-        return true;
     }
 
-    function toggleQuickSettingsComponent(componentId) {
-        const id = String(componentId || "");
-        if (root.quickSettingsComponents.indexOf(id) !== -1)
-            return root.removeQuickSettingsComponent(id);
-
-        return root.moveQuickSettingsComponent(id, root.quickSettingsComponents.length);
+    function setKeyboardPopupLayout(value) {
+        root.setKeyboardIndicators({
+            "popup.layout": value
+        });
     }
 
-    function setKeystonePosition(value) {
-        setValue("keystonePosition", normalizedEdgePosition(value));
+    function setKeyboardPopupCaps(value) {
+        root.setKeyboardIndicators({
+            "popup.caps": value
+        });
     }
 
-    function normalizedKeystoneKeyholeCard(raw) {
-        // Migrate the old ordered selection, skipping the removed quick-settings card.
-        const candidates = Array.isArray(raw) ? raw : [raw];
-        for (const candidate of candidates) {
-            if (root.keystoneKeyholeCardIds.indexOf(candidate) !== -1)
-                return candidate;
-        }
-        return "weather";
+    function setKeyboardPopupNum(value) {
+        root.setKeyboardIndicators({
+            "popup.num": value
+        });
     }
 
-    function setKeystoneKeyholeCard(value) {
-        setValue("keystoneKeyholeCard", root.normalizedKeystoneKeyholeCard(value));
-    }
-
-    function setKeystoneCapsLockOsd(value) {
-        setValue("keystoneCapsLockOsd", !!value);
-    }
-
-    function setKeystoneNumLockOsd(value) {
-        setValue("keystoneNumLockOsd", !!value);
-    }
-
-    function setKeystoneLongShowNames(value) {
-        setValue("keystoneLongShowNames", !!value);
-    }
-
-    function setKeystoneLongShowMonitorValues(value) {
-        setValue("keystoneLongShowMonitorValues", !!value);
-    }
-
-    function setBarShowNames(value) {
-        setValue("barShowNames", !!value);
-    }
-
-    function setBarShowValues(value) {
-        setValue("barShowValues", !!value);
-    }
-
-    function setKeystoneLongShowValues(value) {
-        setValue("keystoneLongShowValues", !!value);
-    }
-
-    function setKeystoneHideDate(value) {
-        setValue("keystoneHideDate", !!value);
+    function setIslandHideDate(value) {
+        setIslandEntryOverride("hideDate", !!value);
     }
 
     function setHorizontalClockFontSize(value, persist) {
@@ -1784,9 +1547,7 @@ Singleton {
         if (root.horizontalClockAxisDefaults[name] === undefined)
             return;
 
-        const next = root.normalizedBoundedReal(value, root.horizontalClockAxisDefaults[name],
-                                                root.horizontalClockAxisMinimums[name],
-                                                root.horizontalClockAxisMaximums[name]);
+        const next = root.normalizedBoundedReal(value, root.horizontalClockAxisDefaults[name], root.horizontalClockAxisMinimums[name], root.horizontalClockAxisMaximums[name]);
         const current = root.horizontalClockAxes[name];
         if (current === next) {
             if (persist !== false)
@@ -1845,364 +1606,52 @@ Singleton {
             root.save();
     }
 
-    function toJson() {
-        return {
-            "wallpaper": {
-                "bannerSource": root.bannerSource,
-                "folder": root.wallpaperFolder,
-                "path": root.wallpaperPath,
-                "pathLight": root.wallpaperPathLight,
-                "pathDark": root.wallpaperPathDark,
-                "perMode": root.perModeWallpaper,
-                "perMonitor": root.perMonitorWallpaper,
-                "monitorWallpapers": root.monitorWallpapers,
-                "monitorFillModes": root.monitorWallpaperFillModes,
-                "recentColors": root.recentWallpaperColors,
-                "fillMode": root.wallpaperFillMode,
-                "desktopBackend": root.desktopWallpaperBackend,
-                "autoCycle": {
-                    "enabled": root.autoCycleEnabled,
-                    "mode": root.autoCycleMode,
-                    "interval": root.autoCycleInterval,
-                    "time": root.autoCycleTime
-                },
-                "transition": {
-                    "type": root.wallpaperTransitionType,
-                    "included": root.includedTransitions,
-                    "durationMs": root.transitionDurationMs,
-                    "easingMode": root.transitionEasingMode,
-                    "bezierCurve": root.transitionBezierCurve
-                },
-                "overview": {
-                    "enabled": root.overviewEnabled,
-                    "useDesktopWallpaper": root.overviewUseDesktopWallpaper,
-                    "path": root.overviewWallpaperPath,
-                    "fillMode": root.overviewWallpaperFillMode,
-                    "perMonitor": root.overviewPerMonitorWallpaper,
-                    "monitorWallpapers": root.overviewMonitorWallpapers,
-                    "monitorFillModes": root.overviewMonitorFillModes,
-                    "transitionType": root.overviewTransitionType,
-                    "blurRadius": root.overviewBlurRadius,
-                    "dim": root.overviewDim,
-                    "saturation": root.overviewSaturation,
-                    "contrast": root.overviewContrast
-                },
-                "parallax": {
-                    "verticalEnabled": root.parallaxVerticalEnabled,
-                    "followWorkspaces": root.parallaxFollowWorkspaces,
-                    "followSidebars": root.parallaxFollowSidebars,
-                    "followTiledColumns": root.parallaxFollowTiledColumns,
-                    "preferredScale": root.parallaxPreferredScale,
-                    "tiledColumnSpan": root.parallaxTiledColumnSpan
-                }
-            },
-            "theme": {
-                "matugenScheme": root.matugenScheme,
-                "matugenTemplates": root.normalizedMatugenTemplates(root.matugenTemplates),
-                "mode": root.themeMode,
-                "superKeyStyle": root.superKeyStyle,
-                "lockScreenStyle": root.lockScreenStyle,
-                "settingsPanelStyle": root.settingsPanelStyle,
-                "lyricSource": root.lyricSource,
-                "lyricOffsetMs": root.lyricOffsetMs,
-                "lyricFontSize": root.lyricFontSize,
-                "lyricAlbumArtTint": root.lyricAlbumArtTint,
-                "cursorTheme": root.cursorTheme,
-                "cursorSize": root.cursorSize,
-                "cursorHideWhenTyping": root.cursorHideWhenTyping,
-                "cursorHideAfterInactiveMs": root.cursorHideAfterInactiveMs,
-                "iconTheme": root.iconTheme,
-                "fonts": {
-                    "ui": root.uiFontFamily,
-                    "mono": root.monoFontFamily,
-                    "numeric": root.numericFontFamily,
-                    "expressive": root.expressiveFontFamily
-                }
-            },
-            "effects": {
-                "shellBackgroundOpacity": root.shellBackgroundOpacity,
-                "shellBlurEnabled": root.shellBlurEnabled,
-                "shellBlurXray": root.shellBlurXray
-            },
-            "keystone": {
-                "overlay": root.keystoneOverlay,
-                "style": root.keystoneStyle,
-                "position": root.keystonePosition,
-                "capsLockOsd": root.keystoneCapsLockOsd,
-                "numLockOsd": root.keystoneNumLockOsd,
-                "hideDate": root.keystoneHideDate,
-                "longShowNames": root.keystoneLongShowNames,
-                "longShowMonitorValues": root.keystoneLongShowMonitorValues,
-                "longShowValues": root.keystoneLongShowValues,
-                "hoverAction": root.keystoneHoverAction,
-                "hoverOpenDelay": root.keystoneHoverOpenDelay,
-                "hoverCloseDelay": root.keystoneHoverCloseDelay,
-                "longLeading": root.keystoneLongLeading.slice(),
-                "longTrailing": root.keystoneLongTrailing.slice(),
-                "leftClickAction": root.keystoneLeftClickAction,
-                "middleClickAction": root.keystoneMiddleClickAction,
-                "media": {
-                    "progressStyle": root.keystoneMediaProgressStyle,
-                    "coverStyle": root.keystoneMediaCoverStyle,
-                    "colorStyle": root.keystoneMediaColorStyle
-                },
-                "keyhole": {
-                    "card": root.keystoneKeyholeCard
-                },
-                "horizontalClock": {
-                    "fontSize": root.horizontalClockFontSize,
-                    "axes": root.cloneMap(root.horizontalClockAxes),
-                    "digits": root.horizontalClockDigits
-                }
-            },
-            "bar": {
-                "overlay": root.barOverlay,
-                "position": root.barPosition,
-                "showValues": root.barShowValues,
-                "showNames": root.barShowNames,
-                "barLeadingComponents": root.barLeadingComponents.slice(),
-                "barTrailingComponents": root.barTrailingComponents.slice(),
-                "barLayoutLeft": root.barLayoutLeft.slice(),
-                "barLayoutMiddle": root.barLayoutMiddle.slice(),
-                "barLayoutRight": root.barLayoutRight.slice(),
-                "quickSettingsComponents": root.quickSettingsComponents.slice()
-            },
-            "sidebar": {
-                "keepLoaded": root.keepSidebarsLoaded,
-                "dashboardSide": root.dashboardSidebarSide,
-                "quickSettingsSide": root.quickSettingsSidebarSide
-            },
-            "hotCorners": root.normalizedHotCornerActions(root.hotCornerActions),
-            "desktopCards": {
-                "gridSnapEnabled": root.desktopCardGridSnapEnabled,
-                "gridVisibleWhileDragging": root.desktopCardGridVisibleWhileDragging
-            }
-        };
-    }
+    function toJson() { return PersonalizationBar.toJson(); }
+    function barSectionJson() { return PersonalizationBar.barSectionJson(); }
+    function barSectionRaw() { return PersonalizationBar.barSectionRaw(); }
+    function barSectionDefaults() { return PersonalizationBar.barSectionDefaults(); }
+    function diffSparseSection(value, defaults) { return PersonalizationBar.diffSparseSection(value, defaults); }
+    function configSection(value) { return PersonalizationBar.configSection(value); }
+    function loadFromObject(parsed) { return PersonalizationBar.loadFromObject(parsed); }
+    signal paletteCommitFailed(string message)
 
-    function configSection(value) {
-        return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-    }
+    property var _pendingPaletteCommit: null
+    property string paletteCommitError: ""
 
-    function loadFromObject(parsed) {
-        const source = configSection(parsed);
-        const wallpaper = configSection(source.wallpaper);
-        const theme = configSection(source.theme);
-        const effects = configSection(source.effects);
-        const keystone = configSection(source.keystone);
-        const media = configSection(keystone.media);
-        const bar = configSection(source.bar);
-        const sidebar = configSection(source.sidebar);
-        const desktopCards = configSection(source.desktopCards);
-        const transition = configSection(wallpaper.transition);
-        const overview = configSection(wallpaper.overview);
-        const parallax = configSection(wallpaper.parallax);
-        const autoCycle = configSection(wallpaper.autoCycle);
-        const fonts = configSection(theme.fonts);
-        const horizontalClock = configSection(keystone.horizontalClock);
-        const keyhole = configSection(keystone.keyhole);
-        root.bannerSource = typeof wallpaper.bannerSource === "string" ? wallpaper.bannerSource : "";
-        root.wallpaperFolder = typeof wallpaper.folder === "string" && wallpaper.folder !== ""
-                ? wallpaper.folder : Paths.dataHome + "/wallpapers";
-        const wallpaperPath = typeof wallpaper.path === "string" ? wallpaper.path : "";
-        root.wallpaperPath = wallpaperPath === Paths.currentWallpaper ? "" : wallpaperPath;
-        root.wallpaperPathLight = typeof wallpaper.pathLight === "string" ? wallpaper.pathLight : "";
-        root.wallpaperPathDark = typeof wallpaper.pathDark === "string" ? wallpaper.pathDark : "";
-        root.perModeWallpaper = !!wallpaper.perMode;
-        root.perMonitorWallpaper = !!wallpaper.perMonitor;
-        root.monitorWallpapers = normalizedStringMap(wallpaper.monitorWallpapers);
-        root.monitorWallpaperFillModes = normalizedFillModeMap(wallpaper.monitorFillModes);
-        root.recentWallpaperColors = normalizedRecentColors(wallpaper.recentColors);
-        root.wallpaperFillMode = normalizedOption(root.desktopFillModes, wallpaper.fillMode, "Fill");
-        root.desktopWallpaperBackend = "quickshell";
-        root.autoCycleEnabled = !!autoCycle.enabled;
-        root.autoCycleMode = autoCycle.mode === "time" ? "time" : "interval";
-        root.autoCycleInterval = Math.max(5, Math.round(Number(autoCycle.interval) || 300));
-        const validTime = /^([0-1][0-9]|2[0-3]):[0-5][0-9]$/.test(autoCycle.time || "");
-        root.autoCycleTime = validTime ? autoCycle.time : "06:00";
-
-        root.wallpaperTransitionType = normalizedTransition(transition.type || "fade");
-        root.includedTransitions = normalizedIncluded(transition.included);
-        root.transitionDurationMs = normalizedDurationMs(transition.durationMs, 1000);
-        root.transitionEasingMode = normalizedEasingMode(transition.easingMode || "customBezier");
-        root.transitionBezierCurve = normalizedBezier(transition.bezierCurve);
-        root.overviewEnabled = overview.enabled === undefined ? true : !!overview.enabled;
-        root.overviewUseDesktopWallpaper = overview.useDesktopWallpaper === undefined ? true : !
-                                                                                        !overview.useDesktopWallpaper;
-        root.overviewWallpaperPath = String(overview.path || "");
-        root.overviewWallpaperFillMode = normalizedOption(root.fillModes, overview.fillMode, "Fill");
-        root.overviewPerMonitorWallpaper = !!overview.perMonitor;
-        root.overviewMonitorWallpapers = normalizedStringMap(overview.monitorWallpapers);
-        root.overviewMonitorFillModes = normalizedFillModeMap(overview.monitorFillModes, root.fillModes);
-        root.overviewTransitionType = normalizedTransition(overview.transitionType || "fade");
-        root.overviewBlurRadius = normalizedBoundedReal(overview.blurRadius, 0, 0, 100);
-        root.overviewDim = normalizedBoundedReal(overview.dim, 0, 0, 1);
-        root.overviewSaturation = normalizedBoundedReal(overview.saturation, 1, 0, 2);
-        root.overviewContrast = normalizedBoundedReal(overview.contrast, 1, 0.5, 2);
-        root.parallaxVerticalEnabled = !!parallax.verticalEnabled;
-        root.parallaxFollowWorkspaces = parallax.followWorkspaces === undefined ? true : !
-                                                                                  !parallax.followWorkspaces;
-        root.parallaxFollowSidebars = !!parallax.followSidebars;
-        root.parallaxFollowTiledColumns = !!parallax.followTiledColumns;
-        root.parallaxPreferredScale = normalizedBoundedReal(parallax.preferredScale, 1.1, 1, 1.35);
-        root.parallaxTiledColumnSpan = normalizedBoundedInt(parallax.tiledColumnSpan, 6, 2, 12);
-        root.matugenScheme = normalizedOption(root.matugenSchemes, theme.matugenScheme, "scheme-tonal-spot");
-        root.matugenTemplates = normalizedMatugenTemplates(theme.matugenTemplates);
-        root.lockScreenStyle = normalizedOption(root.lockScreenStyles, theme.lockScreenStyle, "default");
-        root.settingsPanelStyle = normalizedOption(root.settingsPanelStyles, theme.settingsPanelStyle,
-                                                   "default");
-        root.lyricSource = normalizedOption(root.lyricSources, theme.lyricSource, "kugou");
-        root.lyricOffsetMs = normalizedBoundedInt(theme.lyricOffsetMs, 0, root.lyricOffsetMinMs,
-                                                  root.lyricOffsetMaxMs);
-        root.lyricFontSize = normalizedBoundedInt(theme.lyricFontSize, 26, root.lyricFontSizeMin,
-                                                  root.lyricFontSizeMax);
-        root.lyricAlbumArtTint = theme.lyricAlbumArtTint === true;
-        root.themeMode = theme.mode === "light" ? "light" : "dark";
-        root.superKeyStyle = root.superKeyStyles.some(style => style.value === theme.superKeyStyle)
-                ? theme.superKeyStyle : "text";
-        root.cursorTheme = root.normalizedCursorTheme(theme.cursorTheme);
-        root.cursorSize = root.normalizedBoundedInt(theme.cursorSize, 24, 12, 128);
-        root.cursorHideWhenTyping = typeof theme.cursorHideWhenTyping === "boolean"
-                ? theme.cursorHideWhenTyping : false;
-        root.cursorHideAfterInactiveMs = root.normalizedBoundedInt(theme.cursorHideAfterInactiveMs, 0, 0,
-                                                                   5000);
-        root.iconTheme = typeof theme.iconTheme === "string" ? theme.iconTheme : "";
-        FontService.setConfiguredFamilies(fonts.ui, fonts.mono, fonts.numeric, fonts.expressive);
-        root.shellBackgroundOpacity = normalizedBoundedReal(effects.shellBackgroundOpacity, 1, 0, 1);
-        root.shellBlurEnabled = typeof effects.shellBlurEnabled === "boolean" ? effects.shellBlurEnabled :
-                                                                                false;
-        root.shellBlurXray = typeof effects.shellBlurXray === "boolean" ? effects.shellBlurXray : true;
-        root.keystoneMediaProgressStyle = normalizedOption(root.keystoneMediaProgressOptions,
-                                                           media.progressStyle, "wave");
-        root.keystoneMediaCoverStyle = normalizedOption(root.keystoneMediaCoverOptions, media.coverStyle
-                                                        === "spectrum" ? "caelestia" : media.coverStyle,
-                                                        "rounded");
-        root.keystoneMediaColorStyle = normalizedOption(root.keystoneMediaColorOptions, media.colorStyle,
-                                                        "theme");
-        root.keystoneOverlay = typeof keystone.overlay === "boolean" ? keystone.overlay : false;
-        root.keystoneStyle = normalizedOption(root.keystoneStyles, keystone.style, "bangs");
-        root.keystonePosition = normalizedEdgePosition(keystone.position);
-        root.keystoneCapsLockOsd = typeof keystone.capsLockOsd === "boolean" ? keystone.capsLockOsd : true;
-        root.keystoneNumLockOsd = typeof keystone.numLockOsd === "boolean" ? keystone.numLockOsd : true;
-        root.keystoneLongShowValues = typeof keystone.longShowValues === "boolean" ? keystone.longShowValues :
-                                                                                     true;
-        root.keystoneLongShowNames = typeof keystone.longShowNames === "boolean" ? keystone.longShowNames :
-                                                                                   true;
-        root.keystoneLongShowMonitorValues = typeof keystone.longShowMonitorValues === "boolean"
-                ? keystone.longShowMonitorValues : true;
-        root.keystoneHideDate = typeof keystone.hideDate === "boolean" ? keystone.hideDate : false;
-        root.keystoneHoverAction = normalizedOption(root.keystoneHoverActionOptions, keystone.hoverAction
-                                                    === "library" ? "media" : keystone.hoverAction, "peak");
-        root.keystoneHoverOpenDelay = normalizedBoundedInt(keystone.hoverOpenDelay, 150, 0, 500);
-        root.keystoneHoverCloseDelay = normalizedBoundedInt(keystone.hoverCloseDelay, 250, 0, 600);
-        root.keystoneLongLeading = root.normalizedKeystoneLongItems(Array.isArray(keystone.longLeading)
-                                                                    ? keystone.longLeading :
-                                                                      root.defaultKeystoneLongLeading, []);
-        root.keystoneLongTrailing = root.normalizedKeystoneLongItems(Array.isArray(keystone.longTrailing)
-                                                                     ? keystone.longTrailing :
-                                                                       root.defaultKeystoneLongTrailing,
-                                                                     root.keystoneLongLeading);
-        root.keystoneLeftClickAction = normalizedOption(root.keystoneActionOptions, keystone.leftClickAction
-                                                        === "library" ? "media" : keystone.leftClickAction,
-                                                        "media");
-        root.keystoneMiddleClickAction = normalizedOption(root.keystoneActionOptions,
-                                                          keystone.middleClickAction === "library" ? "media" :
-                                                                                                     keystone.middleClickAction,
-                                                          "lyrics");
-        root.keystoneKeyholeCard = root.normalizedKeystoneKeyholeCard(keyhole.card !== undefined
-                                                                      ? keyhole.card : keyhole.cards);
-        root.horizontalClockFontSize = root.normalizedBoundedInt(horizontalClock.fontSize, 22, 16, 28);
-        root.horizontalClockAxes = root.normalizedHorizontalClockAxes(horizontalClock.axes);
-        root.horizontalClockDigits = root.normalizedHorizontalClockDigits(horizontalClock.digits);
-        root.barShowValues = typeof bar.showValues === "boolean" ? bar.showValues :
-                                                                   typeof bar.showMonitorValues === "boolean"
-                                                                   ? bar.showMonitorValues : true;
-        root.barShowNames = typeof bar.showNames === "boolean" ? bar.showNames : false;
-        root.barOverlay = typeof bar.overlay === "boolean" ? bar.overlay : false;
-        root.barPosition = normalizedEdgePosition(bar.position);
-        const hasBarLayout = Array.isArray(bar.barLeadingComponents) || Array.isArray(
-                  bar.barTrailingComponents);
-        const barLayout = root.normalizedBarLayout(bar.barLeadingComponents, bar.barTrailingComponents,
-                                                   !hasBarLayout);
-        root.barLeadingComponents = barLayout.leading;
-        root.barTrailingComponents = barLayout.trailing;
-        const hasBarLayouts = "barLayoutLeft" in bar || "barLayoutMiddle" in bar || "barLayoutRight" in bar;
-        if (hasBarLayouts) {
-            root.barLayoutLeft = root.normalizedBarLayoutIds(bar.barLayoutLeft);
-            root.barLayoutMiddle = root.normalizedBarLayoutIds(bar.barLayoutMiddle).filter(id => id
-                                                                                                 !== "clock");
-            root.barLayoutRight = root.normalizedBarLayoutIds(bar.barLayoutRight);
-            if (!root.arraysEqual(root.barLeadingComponents, root.barLayoutLeft) && hasBarLayout) {
-                root.barLayoutLeft = root.normalizedBarLayoutIds(root.barLeadingComponents);
-                root.barLayoutRight = root.normalizedBarLayoutIds(root.barTrailingComponents);
-            }
-            if (root.barLayoutLeft.indexOf("information") < 0 && root.barLayoutMiddle.indexOf("information")
-                    < 0 && root.barLayoutRight.indexOf("information") < 0) {
-                const wsIndex = root.barLayoutLeft.indexOf("workspaces");
-                if (wsIndex >= 0) {
-                    root.barLayoutLeft.splice(wsIndex + 1, 0, "information");
-                } else {
-                    root.barLayoutLeft.unshift("information");
-                }
-            }
+    function _completePaletteCommit() {
+        const pending = root._pendingPaletteCommit;
+        if (!pending)
+            return;
+        root._pendingPaletteCommit = null;
+        paletteCommitTimer.stop();
+        root.paletteCommitError = "";
+        const scope = pending.scope;
+        const source = pending.source;
+        if (scope.target === "banner") {
+            root.bannerSource = source;
+        } else if (scope.monitor) {
+            const propertyName = scope.target === "overview" ? "overviewMonitorWallpapers" : "monitorWallpapers";
+            const next = root.cloneMap(root[propertyName]);
+            next[scope.monitor] = source;
+            root[propertyName] = next;
         } else {
-            // Legacy configs only had leading/trailing zones; map them 1:1 so an
-            // upgrade does not reshuffle the user's bar. middle starts empty.
-            root.barLayoutLeft = root.normalizedBarLayoutIds(root.barLeadingComponents);
-            root.barLayoutMiddle = [];
-            root.barLayoutRight = root.normalizedBarLayoutIds(root.barTrailingComponents);
+            const propertyName = scope.target === "overview" ? "overviewWallpaperPath" : scope.field === "pathLight" ? "wallpaperPathLight" : scope.field === "pathDark" ? "wallpaperPathDark" : "wallpaperPath";
+            root[propertyName] = source;
         }
-        root.barTrailingComponents = root.barTrailingComponents.filter(id => id !== "clock");
-        root.quickSettingsComponents = root.normalizedQuickSettingsComponents(bar.quickSettingsComponents);
-        root.keepSidebarsLoaded = sidebar.keepLoaded === undefined ? true : !!sidebar.keepLoaded;
-        root.sidebarPositions = SidebarPolicy.restoredPositions(sidebar);
-        root.hotCornerActions = root.normalizedHotCornerActions(source.hotCorners);
-        root.desktopCardGridSnapEnabled = desktopCards.gridSnapEnabled === undefined ? true : !
-                                                                                       !desktopCards.gridSnapEnabled;
-        root.desktopCardGridVisibleWhileDragging = desktopCards.gridVisibleWhileDragging === undefined ? true :
-                                                                                                         !!desktopCards.gridVisibleWhileDragging;
+        root.recentWallpaperColors = SessionState.pushRecentWallpaperColor(pending.seed);
     }
 
-    function needsScrollingMigration(parsed) {
-        return !!(parsed && parsed.interactions !== undefined);
-    }
-
-    function needsWallpaperMigration(parsed) {
-        const wallpaper = parsed && parsed.wallpaper;
-        if (!wallpaper || typeof wallpaper !== "object")
-            return true;
-
-        return wallpaper.overview === undefined || wallpaper.parallax === undefined;
-    }
-
-    function needsEffectsMigration(parsed) {
-        const effects = parsed && parsed.effects;
-        if (!effects || typeof effects !== "object" || Array.isArray(effects))
-            return true;
-
-        return effects.shellBackgroundOpacity === undefined || effects.shellBlurEnabled === undefined
-                || effects.shellBlurXray === undefined;
-    }
-
-    function needsThemeMigration(parsed) {
-        const theme = parsed && parsed.theme;
-        return !theme || typeof theme !== "object" || Array.isArray(theme) || theme.matugenTemplates
-                === undefined || theme.fonts === undefined;
-    }
-
-    function needsEdgePositionMigration(parsed) {
-        const bar = parsed && parsed.bar;
-        const keystone = parsed && parsed.keystone;
-        return !bar || typeof bar !== "object" || Array.isArray(bar) || bar.position
-                !== root.normalizedEdgePosition(bar.position) || !keystone || typeof keystone !== "object"
-                || Array.isArray(keystone) || keystone.position !== root.normalizedEdgePosition(
-                    keystone.position);
+    function _failPaletteCommit(message) {
+        if (!root._pendingPaletteCommit)
+            return;
+        root._pendingPaletteCommit = null;
+        paletteCommitTimer.stop();
+        root.paletteCommitError = String(message || I18n.tr("Could not save the wallpaper. Try again."));
+        root.paletteCommitFailed(root.paletteCommitError);
     }
 
     function commitPalette(scope, source) {
-        if (!scope || ["desktop", "overview", "banner"].indexOf(scope.target) < 0 || ["path", "pathLight",
-                                                                                      "pathDark"].indexOf(
-                    scope.field) < 0 || !root.storeReady || root.loading || !WallpaperSource.decode(source))
+        if (!scope || ["desktop", "overview", "banner"].indexOf(scope.target) < 0 || ["path", "pathLight", "pathDark"].indexOf(scope.field) < 0 || !root.storeReady || root.loading || ConfigService.degraded || root._pendingPaletteCommit !== null || !WallpaperSource.decode(source))
             return false;
         const candidate = JSON.parse(JSON.stringify(root.toJson()));
         const section = scope.target === "overview" ? candidate.wallpaper.overview : candidate.wallpaper;
@@ -2212,136 +1661,56 @@ Singleton {
             section.monitorWallpapers[scope.monitor] = source;
         else
             section[scope.field] = source;
-        const seed = WallpaperSource.primary(source);
-        candidate.wallpaper.recentColors = root.normalizedRecentColors([seed].concat(
-                                                                           root.recentWallpaperColors));
-        // FileView suppresses identical setText() calls even after failure.
-        // A fresh writer makes the same draft retryable without reloading or
-        // mutating the formal configuration on a failed Save.
-        const writer = paletteWriterComponent.createObject(root, {
-                                                               path: root.filePath
-                                                           });
-        if (!writer)
+        root._pendingPaletteCommit = {
+            scope: {
+                target: scope.target,
+                monitor: scope.monitor || "",
+                field: scope.field || ""
+            },
+            source: source,
+            seed: WallpaperSource.primary(source)
+        };
+        root.paletteCommitError = "";
+        paletteCommitTimer.restart();
+        ConfigService.updateSections(candidate);
+        if (!ConfigService.saveNow()) {
+            root._pendingPaletteCommit = null;
+            paletteCommitTimer.stop();
             return false;
-        writer.setText(JSON.stringify(candidate, null, 2));
-        writer.waitForJob();
-        const saved = writer.succeeded;
-        writer.destroy();
-        if (!saved)
-            return false;
-        // Publish only after the atomic write succeeded. No normal setters,
-        // extra writes, or theme generation are involved in this operation.
-        if (scope.target === "banner") {
-            root.bannerSource = source;
-        } else if (scope.monitor) {
-            const propertyName = scope.target === "overview" ? "overviewMonitorWallpapers" :
-                                                               "monitorWallpapers";
-            const next = root.cloneMap(root[propertyName]);
-            next[scope.monitor] = source;
-            root[propertyName] = next;
-        } else {
-            const propertyName = scope.target === "overview" ? "overviewWallpaperPath" : scope.field
-                                                               === "pathLight" ? "wallpaperPathLight" :
-                                                                                 scope.field === "pathDark"
-                                                                                 ? "wallpaperPathDark" :
-                                                                                   "wallpaperPath";
-            root[propertyName] = source;
         }
-        root.recentWallpaperColors = candidate.wallpaper.recentColors;
         return true;
     }
 
-    Component {
-        id: paletteWriterComponent
-        FileView {
-            property bool succeeded: false
-            blockWrites: true
-            atomicWrites: true
-            onSaved: succeeded = true
-        }
-    }
-
-    function save() {
-        if (!root.storeReady || root.loading)
-            return;
-
-        configFile.setText(JSON.stringify(root.toJson(), null, 2));
-    }
-
-    Process {
-        id: ensureStoreDir
-
-        command: ["mkdir", "-p", root.configDir]
-        running: true
-        onExited: {
-            root.storeReady = true;
-            configFile.reload();
-        }
-    }
-
     Timer {
-        id: configReloadDebounce
-
-        interval: 50
+        id: paletteCommitTimer
+        interval: 4000
         repeat: false
-        onTriggered: configFile.reload()
+        onTriggered: root._failPaletteCommit(I18n.tr("Could not save the wallpaper. Try again."))
     }
 
-    FileView {
-        id: configFile
-
-        path: root.filePath
-        blockLoading: true
-        blockWrites: true
-        atomicWrites: true
-        watchChanges: true
-        onFileChanged: configReloadDebounce.restart()
-        onLoaded: {
-            let shouldRepair = false;
-            let parsed = {};
-            root.loading = true;
-            try {
-                parsed = JSON.parse(configFile.text().trim() || "{}");
-                shouldRepair = root.needsWallpaperMigration(parsed) || root.needsEffectsMigration(parsed)
-                        || root.needsThemeMigration(parsed) || root.needsEdgePositionMigration(parsed)
-                        || root.needsScrollingMigration(parsed);
-                root.loadFromObject(parsed);
-                shouldRepair = shouldRepair || JSON.stringify(parsed.wallpaper || {}) !== JSON.stringify(
-                            root.toJson().wallpaper) || JSON.stringify(parsed.effects || {})
-                        !== JSON.stringify(root.toJson().effects) || JSON.stringify(parsed.theme || {})
-                        !== JSON.stringify(root.toJson().theme) || JSON.stringify(parsed.bar || {}) !== JSON.stringify(
-                            root.toJson().bar) || JSON.stringify(parsed.keystone || {}) !== JSON.stringify(
-                            root.toJson().keystone) || JSON.stringify(parsed.desktopCards || {})
-                        !== JSON.stringify(root.toJson().desktopCards);
-            } catch (error) {
-                console.warn("PersonalizationConfig failed to load; leaving the existing config untouched:",
-                             error);
-                shouldRepair = false;
-            }
-            root.loading = false;
-            root.loaded = true;
-            root.settingsLoaded();
-            if (shouldRepair)
-                root.save();
-        }
-        onLoadFailed: error => {
-            root.loading = true;
-            root.loadFromObject({});
-            root.loading = false;
-            root.loaded = true;
-            root.settingsLoaded();
-            if (error === FileViewError.FileNotFound)
-                root.save();
-            else
-                console.warn("PersonalizationConfig could not be read; leaving the existing config untouched:",
-                             error);
-        }
-        onSaveFailed: error => console.warn("PersonalizationConfig could not be saved:", error)
+    function save() { PersonalizationLifecycle.save(); }
+    function mergeDirty(target, baseline, pending) {
+        return PersonalizationLifecycle.mergeDirty(target, baseline, pending);
     }
 
-    Component.onDestruction: {
-        configReloadDebounce.stop();
-        if (ensureStoreDir)
-            ensureStoreDir.running = false;
+    function finishLoad() { PersonalizationLifecycle.finishLoad(); }
+    Connections {
+        target: ConfigService
+        function onConfigLoaded() {
+            root.finishLoad();
+        }
+        function onSaved() {
+            root._completePaletteCommit();
+        }
+        function onSaveFailed(message) {
+            root._failPaletteCommit(message);
+        }
+    }
+
+    Component.onCompleted: {
+        root.syncPluginSingletonIds();
+        root.baselineTree = root.toJson();
+        if (ConfigService.storeReady)
+            root.finishLoad();
     }
 }

@@ -12,8 +12,7 @@ Item {
     readonly property real radius: 90
 
     anchors.fill: parent
-    rotation: root.active ? 6 * root.second + 180 - root.angleStep * 180 / Math.PI * root.dateText.length / 2 :
-                            0
+    rotation: root.active ? 6 * root.second + 180 - root.angleStep * 180 / Math.PI * root.dateText.length / 2 : 0
 
     Repeater {
         model: root.dateText.length
@@ -25,10 +24,11 @@ Item {
             x: parent.width / 2 + root.radius * Math.cos(angle) - width / 2
             y: parent.height / 2 + root.radius * Math.sin(angle) - height / 2
             rotation: angle * 180 / Math.PI + 90
+            renderType: Fonts.renderType === Text.CurveRendering ? Text.CurveRendering : Text.QtRendering
             text: root.dateText.charAt(index)
             color: root.color
             font.family: Fonts.expressive
-            font.pixelSize: 30
+            font.pixelSize: NexusStyle.font.headlineMedium
         }
     }
 }

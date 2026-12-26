@@ -5,7 +5,6 @@ import Quickshell.Services.Pam
 import Quickshell.Wayland
 import qs.commons
 import qs.services
-import qs.app
 
 Scope {
     id: root
@@ -59,17 +58,17 @@ Scope {
     // Returns true when a fresh marker proves the previous shell instance died
     // while the session was locked, meaning this instance must take over.
     function previousInstanceDiedLocked() {
-        const raw = lockMarkerFile.text().trim();
-        if (raw === "")
+        const raw = String(lockMarkerFile.text() || "");
+        if (raw.trim() === "")
             return false;
 
         const parts = raw.split("\n");
-        const markerSession = parts[0] || "";
-        const markerAge = Date.now() - (Number(parts[1]) || 0);
+        const markerSession = parts.length >= 2 ? String(parts[0] || "") : "";
+        const markerAge = Date.now() - Number(parts[parts.length - 1] || 0);
         const currentSession = Quickshell.env("XDG_SESSION_ID") || "";
         if (markerSession !== "" && markerSession !== currentSession)
             return false;
-        if (markerAge < 0 || markerAge > root.lockMarkerMaxAgeMs)
+        if (!isFinite(markerAge) || markerAge < 0 || markerAge > root.lockMarkerMaxAgeMs)
             return false;
         return true;
     }
@@ -94,8 +93,7 @@ Scope {
 
         startupChecked = true;
         if (previousInstanceDiedLocked()) {
-            console.warn("[Lock] Previous shell instance died while the session was locked;"
-                         + " taking over the session lock");
+            console.warn("[Lock] Previous shell instance died while the session was locked;" + " taking over the session lock");
             sessionLock.locked = true;
             writeLockMarker();
         } else {
@@ -117,6 +115,7 @@ Scope {
     }
 
     onActiveChanged: {
+        GlobalStates.screenLocked = root.active;
         SystemIdentityService.setUptimeConsumer("lock-screen", root.active);
         SystemMonitorService.setConsumerModules("lock-screen", root.active ? ["cpu", "memory", "disk"] : []);
     }
@@ -124,24 +123,24 @@ Scope {
     // Unit self-registration (unit-model.md §6): the lock unit owns its
     // gateway presence and its IPC surface; both exist exactly while the
     // unit is loaded.
-    Component.onCompleted: ActionGateway.sessionLocker = root
+    Component.onCompleted: ActionGateway.registerHost("sessionLocker", root, "shell.lock")
     Component.onDestruction: {
         preLockCapture.cancel();
         preLockCapture.clear();
+        GlobalStates.screenLocked = false;
         SystemIdentityService.setUptimeConsumer("lock-screen", false);
         SystemMonitorService.clearConsumer("lock-screen");
-        if (ActionGateway.sessionLocker === root)
-            ActionGateway.sessionLocker = null;
+        ActionGateway.unregisterHost("sessionLocker", root, "shell.lock");
     }
 
     IpcHandler {
         target: "lock"
 
-        function open() {
+        function open(): string {
             return root.open();
         }
 
-        function isLocked() {
+        function isLocked(): bool {
             return root.isLocked();
         }
     }
@@ -191,6 +190,12 @@ Scope {
 
             internalContext.unlockInProgress = true;
             pam.start();
+            if (!pam.active) {
+                internalContext.unlockInProgress = false;
+                internalContext.currentText = "";
+                internalContext.showFailure = true;
+                internalContext.unlockFailed();
+            }
         }
 
         function finishUnlock() {

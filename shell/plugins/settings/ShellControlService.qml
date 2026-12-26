@@ -2,10 +2,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.app
 import qs.services
 import qs.commons.i18n
-import "../keystone/tools"
 import "ShellDiagnostics.js" as ShellDiagnostics
 import "ShellSamplerMath.js" as SamplerMath
 
@@ -113,8 +111,7 @@ Singleton {
                 return;
             const jiffies = SamplerMath.parseCpuJiffies(procStat.text());
             const now = Date.now();
-            root.cpuPercent = SamplerMath.percentFromJiffies(jiffies, root._previousJiffies, now
-                                                             - root._previousSampleMs);
+            root.cpuPercent = SamplerMath.percentFromJiffies(jiffies, root._previousJiffies, now - root._previousSampleMs);
             if (jiffies >= 0) {
                 root._previousJiffies = jiffies;
                 root._previousSampleMs = now;
@@ -144,13 +141,26 @@ Singleton {
     // Shell plugins project straight off the ledger — the control plane
     // mirrors no switch state (plugin-model.md §6 single switch truth).
     function buildUnitRows() {
+        const census = ShellStartupService.qmlCensus();
+        const loadedIds = (census && census.units && Array.isArray(census.units.loaded_ids)) ? census.units.loaded_ids : [];
+        const tripped = ShellStartupService.trippedUnits || ({});
         return PluginRegistry.toggles.map(unit => {
             const on = StateProjection.isEnabledUnit(unit.unitId);
+            const hasUiKind = Array.isArray(unit.kinds) && unit.kinds.some(kind => kind !== "config");
+            let state = "unloaded";
+            if (on) {
+                if (tripped[unit.unitId])
+                    state = "tripped";
+                else if (!hasUiKind || loadedIds.indexOf(unit.unitId) >= 0)
+                    state = "loaded";
+                else
+                    state = "inactive";
+            }
             return {
                 "id": unit.id,
                 "unit": unit.unitId,
                 "enabled": on,
-                "state": on ? "loaded" : "unloaded"
+                "state": state
             };
         });
     }
@@ -160,116 +170,127 @@ Singleton {
         const now = Date.now();
         const deps = ClipboardService.dependencies || ({});
         return ShellDiagnostics.buildDiagnostics({
-                                                     "homePath": Paths.homeDir,
-                                                     "generatedAtMs": now,
-                                                     "stage": metrics.stage,
-                                                     "uptimeMs": now - ShellStartupService.initTimestampMs,
-                                                     "firstFrameMs": metrics.first_frame_ms,
-                                                     "readyMs": metrics.ready_ms,
-                                                     "ipcReadyMs": metrics.ipc_ready_ms,
-                                                     "compositorPresent": CompositorDriver.available,
-                                                     "compositorConnected": CompositorDriver.connected,
-                                                     "compositorReconnecting": CompositorDriver.reconnecting,
-                                                     "samplingEnabled": root.samplingActive,
-                                                     "samplingIntervalMs": root.sampleIntervalMs,
-                                                     "samplingCpuPercent": root.cpuPercent,
-                                                     "samplingRssKb": root.rssKb,
-                                                     "samplingLastSampleMs": root.lastSampleMs,
-                                                     "modules": root.buildUnitRows().concat([
-                                                                                                {
-                                                                                                    "id": "overview",
-                                                                                                    "enabled":
-                                                                                                    PersonalizationConfig.overviewEnabled,
-                                                                                                    "state": PersonalizationConfig.overviewEnabled
-                                                                                                             ? "loaded" :
-                                                                                                               "unloaded"
-                                                                                                },
-                                                                                                {
-                                                                                                    "id": "clipboard",
-                                                                                                    "enabled":
-                                                                                                    true,
-                                                                                                    "state": ClipboardService.available
-                                                                                                             ? "ready" :
-                                                                                                               "degraded"
-                                                                                                },
-                                                                                                {
-                                                                                                    "id": "network",
-                                                                                                    "enabled":
-                                                                                                    true,
-                                                                                                    "state": NetworkService.available
-                                                                                                             ? "ready" :
-                                                                                                               "degraded"
-                                                                                                },
-                                                                                                {
-                                                                                                    "id": "bluetooth",
-                                                                                                    "enabled":
-                                                                                                    true,
-                                                                                                    "state": BluetoothService.available
-                                                                                                             ? "ready" :
-                                                                                                               "degraded"
-                                                                                                },
-                                                                                                {
-                                                                                                    "id": "system-monitor",
-                                                                                                    "enabled":
-                                                                                                    true,
-                                                                                                    "state": SystemMonitorService.state
-                                                                                                }
-                                                                                            ]),
-                                                     "dependencies": [
-                                                         {
-                                                             "id": "wl-copy",
-                                                             "available": deps.wlCopy === true,
-                                                             "probed": true
-                                                         },
-                                                         {
-                                                             "id": "wl-paste",
-                                                             "available": deps.wlPaste === true,
-                                                             "probed": true
-                                                         },
-                                                         {
-                                                             "id": "cliphist",
-                                                             "available": deps.cliphist === true,
-                                                             "probed": true
-                                                         },
-                                                         {
-                                                             "id": "hyprpicker",
-                                                             "available": ColorPickerService.available,
-                                                             "probed": ColorPickerService.probeFinished
-                                                         },
-                                                         {
-                                                             "id": "key-cli",
-                                                             "available": SystemMonitorService.ready,
-                                                             "probed": SystemMonitorService.hasData
-                                                                       || SystemMonitorService.state
-                                                                       !== "idle"
-                                                         }
-                                                     ],
-                                                     "errors": [
-                                                         {
-                                                             "source": "compositor",
-                                                             "message": CompositorDriver.configError
-                                                         },
-                                                         {
-                                                             "source": "dock",
-                                                             "message": DockService.configError
-                                                         },
-                                                         {
-                                                             "source": "system-monitor",
-                                                             "message": SystemMonitorService.errorMessage
-                                                         },
-                                                         {
-                                                             "source": "theme",
-                                                             "message": ThemeService.paletteError
-                                                         }
-                                                     ],
-                                                     "paths": {
-                                                         "config": Paths.configHome,
-                                                         "data": Paths.dataHome,
-                                                         "state": Paths.stateHome,
-                                                         "cache": Paths.cacheHome,
-                                                         "diagnostics": root.diagnosticsDir
-                                                     }
-                                                 });
+            "homePath": Paths.homeDir,
+            "generatedAtMs": now,
+            "stage": metrics.stage,
+            "uptimeMs": now - ShellStartupService.initTimestampMs,
+            "firstFrameMs": metrics.first_frame_ms,
+            "readyMs": metrics.ready_ms,
+            "ipcReadyMs": metrics.ipc_ready_ms,
+            "compositorPresent": CompositorDriver.available,
+            "compositorConnected": CompositorDriver.connected,
+            "compositorReconnecting": CompositorDriver.reconnecting,
+            "samplingEnabled": root.samplingActive,
+            "samplingIntervalMs": root.sampleIntervalMs,
+            "samplingCpuPercent": root.cpuPercent,
+            "samplingRssKb": root.rssKb,
+            "samplingLastSampleMs": root.lastSampleMs,
+            "modules": root.buildUnitRows().concat([
+                {
+                    "id": "overview",
+                    "enabled": PersonalizationConfig.overviewEnabled,
+                    "state": PersonalizationConfig.overviewEnabled ? "loaded" : "unloaded"
+                },
+                {
+                    "id": "clipboard",
+                    "enabled": true,
+                    "state": ClipboardService.available ? "ready" : "degraded"
+                },
+                {
+                    "id": "network",
+                    "enabled": true,
+                    "state": NetworkService.available ? "ready" : "degraded"
+                },
+                {
+                    "id": "bluetooth",
+                    "enabled": true,
+                    "state": BluetoothService.available ? "ready" : "degraded"
+                },
+                {
+                    "id": "system-monitor",
+                    "enabled": true,
+                    "state": SystemMonitorService.state
+                }
+            ]),
+            "services": ShellStartupService.serviceReportList(),
+            "dependencies": [
+                {
+                    "id": "wl-copy",
+                    "available": deps.wlCopy === true,
+                    "probed": true
+                },
+                {
+                    "id": "wl-paste",
+                    "available": deps.wlPaste === true,
+                    "probed": true
+                },
+                {
+                    "id": "cliphist",
+                    "available": deps.cliphist === true,
+                    "probed": true
+                },
+                {
+                    "id": "hyprpicker",
+                    "available": false,
+                    "probed": false
+                }
+            ],
+            "errors": [
+                {
+                    "source": "compositor",
+                    "message": CompositorDriver.configError
+                },
+                {
+                    "source": "system-monitor",
+                    "message": SystemMonitorService.errorMessage
+                },
+                {
+                    "source": "theme",
+                    "message": ColorExtractionService.paletteError
+                },
+                {
+                    "source": "theme-generation",
+                    "message": ColorExtractionService.generationError
+                },
+                {
+                    "source": "plugin-scan",
+                    "message": PluginRegistry.scanError
+                },
+                {
+                    "source": "template-palette",
+                    "message": TemplateService.paletteError
+                },
+                {
+                    "source": "template-mirror",
+                    "message": TemplateService.mirrorError
+                },
+                {
+                    "source": "startup",
+                    "message": ShellStartupService.failureReason
+                }
+            ].concat(ShellStartupService.trippedUnitList().map(entry => ({
+                        "source": "unit:" + entry.unit,
+                        "message": entry.reason
+                    }))).concat((PluginRegistry.failedPlugins || []).map(entry => ({
+                        "source": "plugin:" + entry.id,
+                        "message": entry.error
+                    }))).concat(ShellStartupService.serviceReportList().filter(entry => {
+                        return entry.state === "restarting" || entry.state === "tripped";
+                    }).map(entry => ({
+                        "source": "service:" + entry.id,
+                        "message": entry.state + (entry.lastVerdict ? " (" + entry.lastVerdict + ")" : "")
+                    }))).concat(Object.keys(TemplateService.renderErrors || {}).map(id => ({
+                        "source": "template:" + id,
+                        "message": String((TemplateService.renderErrors || {})[id] || "")
+                    }))),
+            "paths": {
+                "config": Paths.configHome,
+                "data": Paths.dataHome,
+                "state": Paths.stateHome,
+                "cache": Paths.cacheHome,
+                "diagnostics": root.diagnosticsDir
+            }
+        });
     }
 
     // Sanitized by construction: the payload leaves ShellDiagnostics.buildDiagnostics()

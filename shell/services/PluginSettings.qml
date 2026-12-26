@@ -2,94 +2,115 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
-import qs.app
+import qs.services
+import "config/ConfigLayerEngine.js" as LayerEngine
+import "config/PluginSettingsDefaults.js" as SettingsDefaults
+import "config/PluginSettingsStore.js" as SettingsStore
 
-// PluginSettings — the host-owned value store for schema-declared settings
-// controls (S0-3b). A route that declares `controls` instead of `source`
-// renders through the generic schema page; its values live here, keyed
-// "<pluginId>.<controlKey>" (the plugin namespace keeps third-party and
-// domain plugins apart without a per-plugin file). This is the replacement
-// face for Omarchy's shell.json widget values — declaration in the manifest,
-// storage host-side, never a second switch truth.
+// PluginSettings — host-owned value store for schema-declared settings
+// controls (S0-3b), backed by the unified TOML layered ConfigService under
+// [plugins."<pluginId>"].
 Singleton {
     id: root
 
     signal valueChanged(string key)
 
     property var values: ({})
-    property bool storeReady: false
-    property bool savePending: false
-
-    readonly property string filePath: Paths.configHome + "/plugin-settings.json"
+    readonly property bool storeReady: ConfigService.storeReady
+    readonly property bool degraded: ConfigService.degraded
+    readonly property string saveError: ConfigService.lastError
+    readonly property string filePath: ConfigService.filePath
 
     function fullKey(pluginId, key) {
-        return pluginId + "." + key;
+        return SettingsStore.fullKey(pluginId, key);
     }
 
     function value(pluginId, key, fallback) {
-        const id = root.fullKey(pluginId, key);
-        const stored = root.values[id];
-        if (stored === undefined || stored === null)
+        if (!SettingsStore.isPluginId(pluginId) || !SettingsStore.isLeafKey(key)) {
+            console.warn("[PluginSettings] invalid plugin or key:", pluginId, key);
             return fallback;
-        return stored;
+        }
+        const stored = SettingsStore.read(root.values, pluginId, key);
+        if (stored.found)
+            return stored.value;
+        const declared = root.defaultValue(pluginId, key);
+        return declared !== undefined ? declared : fallback;
     }
 
-    function setValue(pluginId, key, value) {
-        const id = root.fullKey(pluginId, key);
-        if (root.values[id] === value)
-            return;
-        const next = Object.assign({}, root.values);
-        next[id] = value;
+    function defaultValue(pluginId, key) {
+        return SettingsDefaults.defaultFor(PluginRegistry.settingsRoutes, pluginId, key);
+    }
+
+    function _syncToConfigService(pluginId, key, val) {
+        const pluginsSection = LayerEngine.cloneValue(ConfigService.getSection("plugins", {}) || {});
+        if (!LayerEngine.isPlainObject(pluginsSection[pluginId]))
+            pluginsSection[pluginId] = {};
+        pluginsSection[pluginId][key] = val;
+        ConfigService.updateSection("plugins", pluginsSection);
+    }
+
+    function setValue(pluginId, key, val) {
+        if (!SettingsStore.isPluginId(pluginId) || !SettingsStore.isLeafKey(key)) {
+            console.warn("[PluginSettings] refused invalid plugin or key:", pluginId, key);
+            return false;
+        }
+        if (!SettingsStore.ownsKey(PluginRegistry.settingsRoutes, pluginId, key)) {
+            console.warn("[PluginSettings] refused undeclared key '" + key + "' for plugin '" + pluginId + "'");
+            return false;
+        }
+        const current = SettingsStore.read(root.values, pluginId, key);
+        if (current.found && current.value === val)
+            return true;
+        const next = SettingsStore.write(root.values, pluginId, key, val);
+        if (next === null)
+            return false;
         root.values = next;
-        root.valueChanged(id);
-        root.save();
+        root.valueChanged(root.fullKey(pluginId, key));
+        if (ConfigService.storeReady)
+            root._syncToConfigService(pluginId, key, val);
+        return true;
     }
 
-    function save() {
-        if (!root.storeReady) {
-            root.savePending = true;
+    function resetPlugin(pluginId) {
+        if (!pluginId)
+            return;
+        if (!SettingsStore.isPluginId(pluginId)) {
+            console.warn("[PluginSettings] refused reset for invalid plugin id:", pluginId);
             return;
         }
-        root.savePending = false;
-        storeFile.setText(JSON.stringify(root.values, null, 2) + "\n");
-        storeFile.save();
-    }
+        const result = SettingsStore.reset(root.values, pluginId);
+        if (result === null)
+            return;
+        if (result.removedKeys.length > 0)
+            root.values = result.values;
+        for (let i = 0; i < result.removedKeys.length; i += 1)
+            root.valueChanged(root.fullKey(pluginId, result.removedKeys[i]));
 
-    FileView {
-        id: storeFile
-
-        path: root.filePath
-        watchChanges: true
-        blockLoading: true
-        blockWrites: true
-        atomicWrites: true
-        onFileChanged: reloadDebounce.restart()
-        onLoaded: {
-            try {
-                const parsed = JSON.parse(storeFile.text().trim() || "{}");
-                if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
-                    root.values = parsed;
-            } catch (error) {
-                console.warn("[PluginSettings] cannot parse " + root.filePath + ": " + error);
-            }
-            root.storeReady = true;
-            if (root.savePending)
-                root.save();
-        }
-        onLoadFailed: error => {
-            // A missing file is the pristine case, not an error.
-            root.storeReady = true;
-            if (root.savePending)
-                root.save();
+        const pluginsSection = LayerEngine.cloneValue(ConfigService.getSection("plugins", {}) || {});
+        if (Object.prototype.hasOwnProperty.call(pluginsSection, pluginId)) {
+            delete pluginsSection[pluginId];
+            ConfigService.updateSection("plugins", pluginsSection);
         }
     }
 
-    Timer {
-        id: reloadDebounce
-        interval: 150
-        onTriggered: storeFile.reload()
+    function _loadFromConfigService() {
+        const plugins = ConfigService.getSection("plugins", null);
+        root.values = SettingsStore.fromConfigSection(plugins);
     }
 
-    Component.onCompleted: storeFile.reload()
+    Connections {
+        target: ConfigService
+        function onConfigLoaded() {
+            root._loadFromConfigService();
+        }
+        function onSectionChanged(path, data) {
+            if (path === "plugins")
+                root._loadFromConfigService();
+        }
+    }
+
+    Component.onCompleted: {
+        if (ConfigService.storeReady)
+            root._loadFromConfigService();
+    }
 }

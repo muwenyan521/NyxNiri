@@ -8,6 +8,8 @@ import qs.commons
 import qs.ui
 import qs.services
 import qs.commons.i18n
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 Item {
     id: root
@@ -48,8 +50,7 @@ Item {
     }
 
     Keys.onPressed: event => {
-        if (event.modifiers === Qt.NoModifier && (event.key === Qt.Key_PageDown || event.key
-                                                  === Qt.Key_PageUp)) {
+        if (event.modifiers === Qt.NoModifier && (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)) {
             if (event.key === Qt.Key_PageDown)
                 tabBar.incrementCurrentIndex();
             else
@@ -90,6 +91,14 @@ Item {
             }
         }
 
+        InlineStatusBanner {
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            visible: TodoService.saveError !== ""
+            tone: "error"
+            message: I18n.tr("Tasks could not be saved; changes will be lost on restart")
+        }
+
         SwipeView {
             id: swipeView
 
@@ -110,8 +119,8 @@ Item {
                 emptyPlaceholderIcon: "check_circle"
                 emptyPlaceholderText: I18n.tr("Nothing here yet")
                 taskList: TodoService.list.map((item, index) => Object.assign({}, item, {
-                                                                                  "originalIndex": index
-                                                                              })).filter(item => !item.done)
+                        "originalIndex": index
+                    })).filter(item => !item.done)
             }
 
             TaskList {
@@ -119,8 +128,8 @@ Item {
                 emptyPlaceholderIcon: "checklist"
                 emptyPlaceholderText: I18n.tr("Completed tasks will appear here")
                 taskList: TodoService.list.map((item, index) => Object.assign({}, item, {
-                                                                                  "originalIndex": index
-                                                                              })).filter(item => item.done)
+                        "originalIndex": index
+                    })).filter(item => item.done)
             }
         }
     }
@@ -164,16 +173,14 @@ Item {
         opacity: root.showAddDialog ? 1 : 0
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Appearance.animation.expressiveDefaultEffects.duration
-                easing.type: Appearance.animation.expressiveDefaultEffects.type
-                easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
+            M3.EffectsAnim {
+                speed: M3Motion.normal
             }
         }
 
         Rectangle {
             anchors.fill: parent
-            radius: Appearance.rounding.small
+            radius: NexusStyle.rounding.largeIncreased
             color: Appearance.colors.colScrim
 
             MouseArea {
@@ -201,14 +208,14 @@ Item {
                 anchors.fill: parent
                 spacing: 16
 
-                Text {
+                StyledText {
                     Layout.topMargin: 16
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     text: I18n.tr("Add task")
                     color: Appearance.colors.colOnSurface
                     font.family: Fonts.ui
-                    font.pixelSize: 16
+                    font.pixelSize: NexusStyle.font.bodyLarge
                     font.weight: Font.Medium
                 }
 
@@ -222,7 +229,7 @@ Item {
                     focus: root.showAddDialog
                     placeholderText: I18n.tr("Task description")
                     font.family: Fonts.ui
-                    font.pixelSize: 14
+                    font.pixelSize: NexusStyle.font.bodyMedium
                     wrapMode: TextEdit.NoWrap
                     onAccepted: root.addTask()
                 }

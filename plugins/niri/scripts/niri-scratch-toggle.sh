@@ -5,6 +5,37 @@
 # shellcheck disable=SC2317
 set -uo pipefail
 
+is_plugin_enabled() {
+    local pid="$1"
+    local state_root="${XDG_STATE_HOME:-$HOME/.local/state}"
+    local state_file="$state_root/nyxuri/state.json"
+    [ -r "$state_file" ] || return 0
+    if command -v jq >/dev/null 2>&1; then
+        local st
+        st=$(jq -r --arg p "$pid" '.plugins[$p].state // empty' "$state_file" 2>/dev/null)
+        [ "$st" != "disabled" ] && return 0
+        return 1
+    fi
+    python3 -c "import json, sys; d=json.load(open('$state_file')).get('plugins', {}).get('$pid', {}); sys.exit(1 if d.get('state') == 'disabled' else 0)" 2>/dev/null
+}
+
+NIRI_SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ACTION_TOOLS_LIB="${NYXURI_ACTION_TOOLS_LIB:-}"
+if [ -z "${ACTION_TOOLS_LIB}" ]; then
+    for candidate in \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/nyxuri/scripts/action-tools.sh" \
+        "${NIRI_SCRIPT_DIR}/../../../nyxuri/scripts/action-tools.sh" \
+        "/usr/share/nyxuri/nyxuri/scripts/action-tools.sh"; do
+        if [ -r "${candidate}" ]; then
+            ACTION_TOOLS_LIB="${candidate}"
+            break
+        fi
+    done
+fi
+if [ -r "${ACTION_TOOLS_LIB}" ]; then
+    . "${ACTION_TOOLS_LIB}"
+fi
+
 TARGET_APP="${1:-kitty}"
 
 # ── Serialization Lock ──────────────────────────────────────────────
@@ -71,6 +102,11 @@ case "$TARGET_APP" in
                 niri msg action spawn -- missioncenter
             elif command -v flatpak >/dev/null 2>&1 && flatpak info io.missioncenter.MissionCenter >/dev/null 2>&1; then
                 niri msg action spawn -- flatpak run io.missioncenter.MissionCenter
+            else
+                msg="Mission Center 未安装 / Not installed (sudo pacman -S mission-center)"
+                echo "$msg" >&2
+                command -v notify-send >/dev/null 2>&1 && notify-send -a "Nyxuri" "Mission Center" "$msg"
+                exit 1
             fi
         elif [ -n "$ACTIVE_WS" ] && [ -n "${win_ws:-}" ] && [ "$win_ws" != "$ACTIVE_WS" ]; then
             niri msg action focus-window --id "$win_id"
@@ -112,8 +148,21 @@ case "$TARGET_APP" in
 
     translate|translate-settings|Translate)
         # Settings TUI in the floating scratchpad Kitty; the popup itself is Alt+E.
+        tool=""
+        if declare -F action_tools_resolve >/dev/null 2>&1; then
+            tool="$(action_tools_resolve "translate" 2>/dev/null || true)"
+        fi
+        if [ -z "$tool" ]; then
+            tool="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia/tools/orbit-translate.py"
+            fallback_base="${tool##*/}"
+            fallback_stem="${fallback_base%.*}"
+            if ! is_plugin_enabled "$fallback_stem"; then
+                echo "Translate tool not found or disabled." >&2
+                exit 1
+            fi
+        fi
         niri msg action spawn -- kitty --app-id "scratchpad" --title "Translate" \
-            -e "$HOME/.config/noctalia/tools/orbit-translate.py" --settings
+            -e "$tool" --settings
         ;;
 
     clean|clean-cache.py|\~/.config/fish/clean-cache.py|"$HOME/.config/fish/clean-cache.py")
@@ -122,16 +171,36 @@ case "$TARGET_APP" in
         ;;
 
     *)
-        # Custom command or script execution
-        if [[ "$TARGET_APP" =~ ^~.* ]]; then
-            TARGET_APP="${TARGET_APP/#\~/$HOME}"
+        # Custom command or script execution: split as argv (shlex) and expand
+        # ~ / env vars per argument without invoking a shell (pipes, redirects,
+        # &&, and $(...) remain literal arguments).
+        argv=()
+        mapfile -d '' -t argv < <(
+            python3 -c '
+import os, shlex, sys
+try:
+    args = shlex.split(sys.argv[1])
+except ValueError as err:
+    print(f"niri-scratch-toggle: invalid command {sys.argv[1]!r}: {err}", file=sys.stderr)
+    sys.exit(1)
+if not args:
+    print(f"niri-scratch-toggle: empty command {sys.argv[1]!r}", file=sys.stderr)
+    sys.exit(1)
+for arg in args:
+    expanded = os.path.expandvars(os.path.expanduser(arg))
+    sys.stdout.buffer.write(expanded.encode("utf-8") + b"\0")
+' "$TARGET_APP"
+        )
+        rc=0
+        wait "$!" || rc=$?
+        if [ "$rc" -ne 0 ] || [ "${#argv[@]}" -eq 0 ]; then
+            exit 1
         fi
-        if [ -x "$TARGET_APP" ] || command -v "$TARGET_APP" >/dev/null 2>&1; then
-            niri msg action spawn -- "$TARGET_APP"
+        if [ -x "${argv[0]}" ] || command -v "${argv[0]}" >/dev/null 2>&1; then
+            niri msg action spawn -- "${argv[@]}"
         else
-            # No shell-string execution: menu cmds are data, not commands to
-            # interpret. Wrap anything fancier in a script and point cmd at it.
-            printf 'niri-scratch-toggle: refusing to run "%s" as a shell command\n' "$TARGET_APP" >&2
+            printf 'niri-scratch-toggle: refusing to run "%s" (not found or not executable)\n' "$TARGET_APP" >&2
+            exit 1
         fi
         ;;
 esac

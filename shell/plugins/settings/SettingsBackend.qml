@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.services
-import qs.app
 import qs.commons.i18n
 
 // SettingsBackend — the settings window lifecycle (S0-3a slimmed): open /
@@ -21,7 +20,9 @@ Singleton {
     property string _pendingPage: ""
 
     readonly property bool loaded: controlCenterWindow !== null
-    readonly property bool visible: loaded && controlCenterWindow.visible
+    // A torn-down window can leave the reference non-null for a frame, during
+    // which `visible` reads as undefined and the bool binding logs a type error.
+    readonly property bool visible: root.loaded && (root.controlCenterWindow.visible === true)
 
     function registerWindow(window) {
         if (!window)
@@ -104,8 +105,7 @@ Singleton {
     function focusWindow() {
         if (!root.visible || !root.controlCenterWindow)
             return;
-        const target = ToplevelManager.toplevels.values.find(window => window.title
-                                                                       === root.controlCenterWindow.title);
+        const target = ToplevelManager.toplevels.values.find(window => window.title === root.controlCenterWindow.title);
         if (target)
             target.activate();
     }
@@ -113,8 +113,7 @@ Singleton {
     function openOrFocus() {
         WidgetState.closeAllPopups();
         if (root.visible && root.controlCenterWindow) {
-            const target = ToplevelManager.toplevels.values.find(window => window.title
-                                                                           === root.controlCenterWindow.title);
+            const target = ToplevelManager.toplevels.values.find(window => window.title === root.controlCenterWindow.title);
             if (target) {
                 target.activate();
                 return true;

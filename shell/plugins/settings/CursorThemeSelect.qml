@@ -1,47 +1,19 @@
 import QtQuick
-import QtQuick.Layouts
-import qs.commons
-import qs.ui
 import qs.commons.i18n
+import qs.ui
+import qs.ui.preferences
 
-Item {
+PreferenceSelect {
     id: root
 
     property var cursorThemes: []
     property string currentCursorTheme: ""
-    property int fieldWidth: 240
+
+    label: I18n.tr("Cursor theme")
+    model: root.cursorThemes
+    currentValue: root.currentCursorTheme
+    fallbackText: I18n.tr("Choose cursor theme")
+    onSelected: value => root.accepted(value)
 
     signal accepted(string value)
-
-    Layout.fillWidth: true
-    Layout.preferredHeight: 58
-
-    RowLayout {
-        anchors.fill: parent
-        spacing: 16
-
-        Text {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            text: I18n.tr("Cursor theme")
-            color: Appearance.colors.colOnSurface
-            font.family: Fonts.ui
-            font.pixelSize: 15
-            font.weight: Font.Medium
-            elide: Text.ElideRight
-        }
-
-        SearchSelectMenuField {
-            closeOnAccept: false
-            Layout.preferredWidth: root.fieldWidth
-            Layout.preferredHeight: 40
-            Layout.alignment: Qt.AlignVCenter
-            options: root.cursorThemes
-            value: root.currentCursorTheme
-            placeholder: I18n.tr("Choose cursor theme")
-            textRole: "label"
-            valueRole: "value"
-            onAccepted: value => root.accepted(value)
-        }
-    }
 }

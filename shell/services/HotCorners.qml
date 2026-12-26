@@ -13,7 +13,7 @@ Item {
     // The compositor owns its native corners until the user explicitly sets
     // up the managed integration. Never compete with its overview gesture.
     Variants {
-        model: NiriConfigService.ready("hot-corners") ? Quickshell.screens : []
+        model: CompositorDriver.hotCornersReady ? Quickshell.screens : []
 
         Scope {
             id: output
@@ -21,22 +21,21 @@ Item {
             required property var modelData
 
             Variants {
-                model: PersonalizationConfig.hotCornerIds.filter(id => (
-                PersonalizationConfig.hotCornerActions[id] || "disabled") !== "disabled")
+                model: PersonalizationConfig.hotCornerIds.filter(id => (PersonalizationConfig.hotCornerActions[id] || "disabled") !== "disabled")
 
                 PanelWindow {
                     id: corner
 
                     required property string modelData
-                    readonly property string action: PersonalizationConfig.hotCornerActions[modelData]
-                                                     || "disabled"
+                    readonly property string action: PersonalizationConfig.hotCornerActions[modelData] || "disabled"
                     readonly property bool blocked: !CompositorDriver.connected || root.locked
+                    readonly property bool fullscreenHidden: !!(CompositorDriver.fullscreenOutputs || {})[String(corner.screen ? corner.screen.name : "")]
 
                     screen: output.modelData
                     implicitWidth: Metrics.hotCornerSize
                     implicitHeight: Metrics.hotCornerSize
                     color: "transparent"
-                    visible: action !== "disabled"
+                    visible: action !== "disabled" && !corner.fullscreenHidden
                     exclusionMode: ExclusionMode.Ignore
                     WlrLayershell.layer: WlrLayer.Overlay
                     WlrLayershell.namespace: "nyxuri-shell-hot-corner"

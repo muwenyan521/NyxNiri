@@ -1,7 +1,9 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.app
+import qs.services
+import "../../commons/SpotlightCommands.js" as Commands
+import "./edge"
 
 Scope {
     id: root
@@ -10,7 +12,14 @@ Scope {
     property string initialMode: ""
     property string initialCommand: ""
 
-    readonly property var launcherItem: launcherLoader.item
+    // Cross-domain handle for the gateway (bar launcher button): the unit
+    // registers itself, the gateway only knows "ask the launcher to toggle".
+    Component.onCompleted: ActionGateway.registerHost("launcherHost", root, "shell.launcher")
+    Component.onDestruction: {
+        ActionGateway.unregisterHost("launcherHost", root, "shell.launcher");
+    }
+
+    readonly property var launcherItem: UiPreferences.launcherStyle === "edge" ? edgeLoader.item : spotlightLoader.item
     readonly property string windowPhase: launcherItem ? launcherItem.windowPhase : "hidden"
 
     function toggleWindow(): void {
@@ -50,8 +59,11 @@ Scope {
     }
 
     function runCommand(name: string): string {
+        const commandEntry = typeof Commands !== "undefined" ? Commands.exact(String(name || "")) : null;
+        if (typeof Commands !== "undefined" && (!commandEntry || commandEntry.kind === "override"))
+            return "INVALID_COMMAND";
         if (!root.active) {
-            root.initialCommand = name || "";
+            root.initialCommand = name;
             root.initialMode = "";
             root.active = true;
             return "EXECUTED";
@@ -60,13 +72,40 @@ Scope {
     }
 
     function normalizedMode(mode: string): string {
-        return launcherItem ? launcherItem.normalizedMode(mode) : (mode || "");
+        const requested = String(mode || "").toLowerCase();
+        return requested === "search" || requested === "apps" || requested === "wallpapers" || requested === "files" || requested === "commands" ? requested : "";
+    }
+
+    function openMode(mode: string): string {
+        const requested = String(mode || "").toLowerCase();
+        if (requested === "clipboard") {
+            if (ActionGateway.clipboardHost) {
+                ActionGateway.clipboardHost.open();
+                return "CLIPBOARD";
+            }
+            return "UNAVAILABLE";
+        }
+        const localMode = root.normalizedMode(requested);
+        if (localMode === "")
+            return "INVALID_MODE";
+        root.openSpotlight(localMode);
+        return localMode.toUpperCase();
     }
 
     // Unit-owned IPC surface (unit-model.md §6): the launcher's spotlight
     // target exists exactly while the unit is loaded.
     IpcHandler {
         target: "spotlight"
+
+        function lifecycle(): string {
+            return JSON.stringify({
+                phase: root.windowPhase,
+                style: UiPreferences.launcherStyle,
+                window_loaded: root.launcherItem !== null,
+                results_loaded: root.launcherItem ? root.launcherItem.resultsLoaded : false,
+                visible: root.launcherItem ? root.launcherItem.visible : false
+            });
+        }
 
         function toggle(): string {
             root.toggleWindow();
@@ -106,17 +145,25 @@ Scope {
         }
 
         function openMode(mode: string): string {
-            if (root.normalizedMode(mode || "") === "")
-                return "INVALID_MODE";
+            return root.openMode(mode);
+        }
 
-            root.openSpotlight(mode);
-            return String(mode).toUpperCase();
+        function gridState(): string {
+            const panel = root.launcherItem ? root.launcherItem.resultsPanel : null;
+            return JSON.stringify({
+                phase: root.windowPhase,
+                visible: root.launcherItem ? root.launcherItem.visible : false,
+                mode: root.launcherItem ? root.launcherItem.mode : "",
+                layout: root.launcherItem ? root.launcherItem.appsLayout : "",
+                columns: panel ? panel.appGridColumns : 0,
+                configured: PersonalizationConfig.spotlightGridColumns
+            });
         }
     }
 
     LazyLoader {
-        id: launcherLoader
-        active: root.active
+        id: spotlightLoader
+        active: root.active && UiPreferences.launcherStyle !== "edge"
 
         LauncherWindow {
             id: window
@@ -130,6 +177,27 @@ Scope {
                     root.initialMode = "";
                 } else {
                     window.openSpotlight();
+                }
+            }
+        }
+    }
+
+    LazyLoader {
+        id: edgeLoader
+        active: root.active && UiPreferences.launcherStyle === "edge"
+
+        EdgeLauncherWindow {
+            id: edgeWindow
+
+            Component.onCompleted: {
+                if (root.initialCommand !== "") {
+                    edgeWindow.runCommand(root.initialCommand);
+                    root.initialCommand = "";
+                } else if (root.initialMode !== "") {
+                    edgeWindow.openSpotlight(root.initialMode);
+                    root.initialMode = "";
+                } else {
+                    edgeWindow.openSpotlight();
                 }
             }
         }

@@ -2,8 +2,9 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell.Wayland
 import qs.commons
+import qs.ui
 import qs.services
-import "../wallpaper"
+import qs.ui.m3 as M3
 
 Item {
     id: root
@@ -12,8 +13,7 @@ Item {
     required property var context
     property var snapshotProvider: null
     property var screen: null
-    readonly property var snapshotResult: snapshotProvider && screen ? snapshotProvider.snapshot(screen) :
-                                                                       null
+    readonly property var snapshotResult: snapshotProvider && screen ? snapshotProvider.snapshot(screen) : null
     readonly property bool snapshotReady: snapshotResult !== null && snapshot.status === Image.Ready
     property bool useSnapshot: true
     property bool started: false
@@ -118,14 +118,30 @@ Item {
             color: "#15191D"
         }
 
-        WallpaperImageViewport {
+        Loader {
             id: wallpaper
-            onReadyChanged: Qt.callLater(root.startReveal)
-            onImageStatusChanged: Qt.callLater(root.startReveal)
             anchors.fill: parent
-            sourcePath: WallpaperService.wallpaperForScreen(root.screenName)
-            imageFillMode: WallpaperService.qtFillMode(WallpaperService.fillModeForScreen(root.screenName))
-            panoramaEnabled: WallpaperService.fillModeForScreen(root.screenName) === "panorama"
+            active: Boolean(ActionGateway.wallpaperHost)
+            source: Qt.resolvedUrl("../../services/WallpaperImageViewport.qml")
+            readonly property bool ready: item ? item.ready : true
+            readonly property int imageStatus: item ? item.imageStatus : Image.Ready
+            onLoaded: {
+                if (item) {
+                    const wp = ActionGateway.wallpaperHost;
+                    item.sourcePath = wp ? wp.wallpaperForScreen(root.screenName) : "";
+                    item.imageFillMode = wp ? wp.qtFillMode(wp.fillModeForScreen(root.screenName)) : Image.PreserveAspectCrop;
+                    item.panoramaEnabled = wp ? wp.fillModeForScreen(root.screenName) === "panorama" : false;
+                }
+            }
+            Connections {
+                target: wallpaper.item
+                function onReadyChanged() {
+                    Qt.callLater(root.startReveal);
+                }
+                function onImageStatusChanged() {
+                    Qt.callLater(root.startReveal);
+                }
+            }
             layer.enabled: true
             layer.effect: MultiEffect {
                 autoPaddingEnabled: false
@@ -146,6 +162,7 @@ Item {
             id: content
             anchors.fill: parent
             context: root.context
+            active: root.lock ? root.lock.locked : false
             enabled: !root.exiting
         }
     }
@@ -161,25 +178,21 @@ Item {
         }
     }
 
-    NumberAnimation {
+    M3.SpatialAnim {
         id: entrance
+        speed: M3Motion.slow
         target: root
         property: "reveal"
         from: 0
         to: 1
-        duration: 850
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
     }
 
-    NumberAnimation {
+    M3.EffectsAnim {
         id: exitAnimation
+        speed: M3Motion.normal
         target: root
         property: "sceneOpacity"
         to: 0
-        duration: 300
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: [0.3, 0, 1, 1, 1, 1]
         onFinished: root.context.finishUnlock()
     }
 }

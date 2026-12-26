@@ -102,127 +102,6 @@ function ask_agy
     agy $argv
 end
 
-# ==============================================================================
-# NyxNiri TUI Cheatsheet 助手 (唯一指令: nyxhelp)
-# ==============================================================================
-function nyxhelp --description "NyxNiri Cheatsheet速查手册"
-    set -l section ""
-    if test (count $argv) -gt 0
-        if test "$argv[1]" = "--section" -a (count $argv) -ge 2
-            set section $argv[2]
-        else
-            set section $argv[1]
-        end
-    end
-
-    switch "$section"
-        case header
-            echo ""
-            set_color -o cyan; echo "  ── NyxNiri Dotfiles 终端与桌面速查手册 ──"; set_color normal
-            echo ""
-            return
-        case cli
-            set_color -o magenta; echo "  NyxNiri CLI & 配置快照"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri                  "; set_color green; echo "-> 打开控制面板主菜单"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri install config   "; set_color green; echo "-> 只部署配置，不安装依赖或壁纸"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri update           "; set_color green; echo "-> 更新源码并选择是否部署配置"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri doctor           "; set_color green; echo "-> 检查依赖、组件和桌面状态"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri apps             "; set_color green; echo "-> 常用软件按类安装：Brave、Steam、微信、QQ 等"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri snapshot [备注]  "; set_color green; echo "-> 创建配置快照"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri snapshot delete  "; set_color green; echo "-> 选择并删除一个或多个快照"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri rollback [序号]  "; set_color green; echo "-> 恢复历史配置快照"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri list             "; set_color green; echo "-> 查看所有配置快照"; set_color normal
-            set_color -o yellow; echo -n "    nyxniri theme status     "; set_color green; echo "-> 查看当前深浅主题状态"; set_color normal
-            return
-        case proxy
-            set_color -o magenta; echo "  网络代理控制"; set_color normal
-            set_color -o yellow; echo -n "    proxy_on [端口/地址]     "; set_color green; echo "-> 开启代理 (默认 127.0.0.1:7890，Starship 实时显示)"; set_color normal
-            set_color -o yellow; echo -n "    proxy_off                "; set_color green; echo "-> 关闭代理 (清除环境变量与 Prompt 标识)"; set_color normal
-            set_color -o yellow; echo -n "    proxy_status             "; set_color green; echo "-> 查看代理变量与端点"; set_color normal
-            set_color -o yellow; echo -n "    proxy_status --check     "; set_color green; echo "-> 显式执行连通性与公网 IP 探测"; set_color normal
-            return
-        case pkg
-            set_color -o magenta; echo "  包管理与清理"; set_color normal
-            set_color -o yellow; echo -n "    up / update              "; set_color green; echo "-> 运行 paru/yay/shelly 一键全量更新"; set_color normal
-            set_color -o yellow; echo -n "    in [包名]                "; set_color green; echo "-> 安装软件包 (无参时自动开启 se 模糊搜索)"; set_color normal
-            set_color -o yellow; echo -n "    se [关键字]              "; set_color green; echo "-> 模糊搜索软件包 (支持 aur/pac 前缀) 并 fzf 交互安装"; set_color normal
-            set_color -o yellow; echo -n "    un [关键字]              "; set_color green; echo "-> 模糊搜索已安装包并 fzf 交互卸载"; set_color normal
-            set_color -o yellow; echo -n "    clean [-n]               "; set_color green; echo "-> 扫描并清理缓存与日志，-n 只预览"; set_color normal
-            return
-        case keys bind keybindings
-            set_color -o magenta; echo "  Niri 桌面核心快捷键"; set_color normal
-            set_color -o blue; echo -n "    Mod + Return             "; set_color green; echo "-> 启动 Kitty 终端"; set_color normal
-            set_color -o blue; echo -n "    Mod + T / Mod + Slash    "; set_color green; echo "-> Kitty 终端 / Scratchpad 快速终端"; set_color normal
-            set_color -o blue; echo -n "    Mod + Z / Mod + F2       "; set_color green; echo "-> Orbit / Noctalia 设置"; set_color normal
-            set_color -o blue; echo -n "    Mod + B / Mod + E        "; set_color green; echo "-> 浏览器 / Yazi 文件管理器"; set_color normal
-            set_color -o blue; echo -n "    Mod + Q / Mod+Shift+E    "; set_color green; echo "-> 关闭当前窗口 / 退出桌面会话"; set_color normal
-            set_color -o blue; echo -n "    Mod + Tab / Mod + O/G    "; set_color green; echo "-> 切换工作区概览 (Overview)"; set_color normal
-            set_color -o blue; echo -n "    Mod + Space              "; set_color green; echo "-> 切换预设列宽比例"; set_color normal
-            set_color -o blue; echo -n "    Mod + V / Shift+V        "; set_color green; echo "-> 切换浮动平铺 / 浮动层焦点穿透"; set_color normal
-            set_color -o blue; echo -n "    Mod + X / Shift+X        "; set_color green; echo "-> 切换标签页列模式 (Tabbed Group)"; set_color normal
-            set_color -o blue; echo -n "    Mod + F / Shift+F        "; set_color green; echo "-> 最大化列宽 / 全屏窗口"; set_color normal
-            set_color -o blue; echo -n "    Mod + W / Alt+W          "; set_color green; echo "-> 聚焦上方窗口 / 壁纸选择器"; set_color normal
-            set_color -o blue; echo -n "    Mod + N / Shift+N        "; set_color green; echo "-> 浮动层焦点 / 护眼暖色温模式"; set_color normal
-            set_color -o blue; echo -n "    Mod + ~                  "; set_color green; echo "-> 切换 Kitty Scratchpad 浮动终端"; set_color normal
-            set_color -o blue; echo -n "    Mod + Alt+Z / 鼠标前侧键 "; set_color green; echo "-> 呼出 Orbit 矢量星环启动器"; set_color normal
-            set_color -o blue; echo -n "    Mod + Alt+L              "; set_color green; echo "-> 锁定屏幕 (Noctalia Lock)"; set_color normal
-            set_color -o blue; echo -n "    Mod + Shift + S / Print  "; set_color green; echo "-> 交互式区域截图"; set_color normal
-            set_color -o blue; echo -n "    Mod + Ctrl+Shift+R       "; set_color green; echo "-> 重载 Niri 桌面配置"; set_color normal
-            set_color -o blue; echo -n "    Mod + Shift+Slash        "; set_color green; echo "-> 显示 Niri 原生按键覆盖层"; set_color normal
-            return
-        case shell
-            set_color -o magenta; echo "  终端补全与 fzf"; set_color normal
-            set_color -o blue; echo -n "    Tab                      "; set_color green; echo "-> 采纳补全 / 触发列表补全"; set_color normal
-            set_color -o blue; echo -n "    Ctrl + R                 "; set_color green; echo "-> fzf 模糊搜索历史命令"; set_color normal
-            set_color -o blue; echo -n "    Ctrl + Alt + F           "; set_color green; echo "-> fzf 模糊查找文件"; set_color normal
-            set_color -o blue; echo -n "    Ctrl + Alt + L / S       "; set_color green; echo "-> fzf 浏览 Git Log / Status"; set_color normal
-            return
-        case tools
-            set_color -o magenta; echo "  NyxNiri 工具入口"; set_color normal
-            set_color -o blue; echo -n "    fm / y                   "; set_color green; echo "-> Yazi 文件管理器并回写退出目录"; set_color normal
-            set_color -o blue; echo -n "    sys                      "; set_color green; echo "-> btop 系统资源监视器"; set_color normal
-            set_color -o blue; echo -n "    proc                     "; set_color green; echo "-> procs 进程列表 (存在时)"; set_color normal
-            set_color -o blue; echo -n "    disk                     "; set_color green; echo "-> duf 磁盘挂载表 (缺失时回退 df)"; set_color normal
-            set_color -o blue; echo -n "    largest                  "; set_color green; echo "-> dust 大目录分析 (缺失时回退 du)"; set_color normal
-            set_color -o blue; echo -n "    gdiff                    "; set_color green; echo "-> delta Git 差异 (缺失时回退 git diff)"; set_color normal
-            return
-    end
-
-    if test -n "$section"
-        nyxhelp header
-        for sec in cli proxy pkg keys shell tools
-            nyxhelp --section $sec
-            echo ""
-        end
-        return
-    end
-
-    # Interactive TUI mode (when fzf is present & in interactive shell)
-    if command -v fzf &>/dev/null; and status is-interactive
-        set -l choices \
-            "1. cli    NyxNiri CLI & 配置快照" \
-            "2. proxy  网络代理控制 (Proxy)" \
-            "3. pkg    包管理与缓存清理 (Shelly)" \
-            "4. keys   Niri 桌面核心快捷键" \
-            "5. shell  终端自动补全与 fzf 导航" \
-            "6. tools  NyxNiri 工具入口" \
-            "7. all    显示全量手册 (Full Cheatsheet)"
-
-        set -l selection (printf '%s\n' $choices | fzf \
-            --prompt="nyxhelp > " \
-            --header="指令: nyxhelp | [↑/↓] 移动 | [Enter] 选定 | [Esc] 退出" \
-            --preview-window="right:65%:wrap" \
-            --preview="fish -c 'nyxhelp --section {2}'"
-        )
-        if test -n "$selection"
-            set -l fields (string split -n ' ' -- $selection)
-            nyxhelp --section $fields[2]
-        end
-    else
-        nyxhelp --section all
-    end
-end
-
 if status is-interactive
     # No greeting
     set fish_greeting
@@ -267,7 +146,7 @@ if status is-interactive
     end
 
     function up --description "一键系统与软件包更新 (Arch / CachyOS)"
-        nyxniri pkg upgrade $argv
+        nyxuri pkg upgrade $argv
     end
     alias update='up'
 
@@ -275,16 +154,16 @@ if status is-interactive
         if test (count $argv) -eq 0
             se
         else
-            nyxniri pkg install $argv
+            nyxuri pkg install $argv
         end
     end
 
-    alias clean='nyxniri clean'
+    alias clean='nyxuri clean'
 
     # se：模糊搜索软件包 (支持 aur <kw> / pac <kw> 前缀) 并用 fzf 交互安装 (无 fzf 时自动降级)
     function se --description "Fuzzy search & install packages (aur/pac prefix)"
         if not command -v fzf &>/dev/null
-            nyxniri pkg search $argv
+            nyxuri pkg search $argv
             return
         end
 
@@ -294,14 +173,14 @@ if status is-interactive
             set fzf_query "$argv"
         end
 
-        set -l preview_cmd "nyxniri pkg info {2}"
+        set -l preview_cmd "nyxuri pkg info {2}"
 
         set -l header_str "aur <kw> → AUR | pac <kw> → repo | [Tab] multi-select"
 
-        set -l pkgs (nyxniri pkg search "$fzf_query" | fzf --multi --disabled --prompt='search > ' \
+        set -l pkgs (nyxuri pkg search "$fzf_query" | fzf --multi --disabled --prompt='search > ' \
             --header="$header_str" \
             --query="$fzf_query" \
-            --bind 'change:reload(nyxniri pkg search {q})' \
+            --bind 'change:reload(nyxuri pkg search {q})' \
             --preview "$preview_cmd" --preview-window 'right:60%:wrap')
 
         if test -n "$pkgs"
@@ -324,7 +203,7 @@ if status is-interactive
     function un --description "Fuzzy search & remove installed packages"
         if not command -v fzf &>/dev/null
             set_color yellow; echo "[!] fzf not found, falling back to installed list"; set_color normal
-            nyxniri pkg installed $argv
+            nyxuri pkg installed $argv
             return
         end
 
@@ -333,13 +212,13 @@ if status is-interactive
             set fzf_query "$argv"
         end
 
-        set -l pkgs (nyxniri pkg installed | fzf --multi --prompt='remove > ' \
+        set -l pkgs (nyxuri pkg installed | fzf --multi --prompt='remove > ' \
             --header='[Tab] multi-select | [Enter] remove | [Esc] cancel' \
             --query="$fzf_query" \
-            --preview 'nyxniri pkg info {1}' --preview-window 'right:60%:wrap')
+            --preview 'nyxuri pkg info {1}' --preview-window 'right:60%:wrap')
 
         if test -n "$pkgs"
-            nyxniri pkg remove $pkgs
+            nyxuri pkg remove $pkgs
         end
     end
     

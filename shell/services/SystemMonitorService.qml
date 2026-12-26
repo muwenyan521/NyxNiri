@@ -3,9 +3,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.app
 import qs.services
 import qs.commons.i18n
+import "SystemMonitorMath.js" as SystemMonitorMath
 
 Singleton {
     id: root
@@ -21,6 +21,7 @@ Singleton {
     property double sourceIntervalMs: 0
     readonly property int intervalMs: configuredIntervalMs
     property var _consumerModules: ({})
+    property int _consumerSequence: 0
     property var effectiveModules: []
     property var _streamModules: []
     property bool _reconcilePending: false
@@ -34,6 +35,11 @@ Singleton {
 
     property var cpu: ({})
     property var memory: ({})
+    // Swap is sampled from the same Linux meminfo source only while the memory
+    // module has a consumer; the bar shares this service instead of spawning a
+    // second independent resource poller.
+    property double swapTotalBytes: 0
+    property double swapUsedBytes: 0
     property var gpus: []
     property var disks: []
     property var network: ({})
@@ -99,6 +105,12 @@ Singleton {
         }
     }
 
+    // Each visual instance owns a distinct lease, including bars on multiple outputs.
+    function allocateConsumerId(prefix) {
+        root._consumerSequence += 1;
+        return String(prefix || "consumer") + ":" + root._consumerSequence;
+    }
+
     function setConsumerModules(owner, modules) {
         const key = String(owner || "").trim();
         if (key === "")
@@ -145,17 +157,17 @@ Singleton {
             return;
 
         const previous = root.effectiveModules.slice();
-        const changed = previous.filter(module => union.indexOf(module) < 0).concat(union.filter(module
-                                                                                                 => previous.indexOf(
-                                                                                                        module) < 0));
+        const changed = previous.filter(module => union.indexOf(module) < 0).concat(union.filter(module => previous.indexOf(module) < 0));
         changed.forEach(root._clearModuleHistory);
         root.effectiveModules = union;
         if (!root.active)
             root._stopStream();
         else if (root._streamProcess.running)
             root._prepareReplacement();
-        else
+        else if (root.reconnectAttempt < root.maximumReconnectAttempts)
             root._startStream();
+        else
+            root.state = "error";
     }
 
     // Module changes must not reset the counter baselines of visible cards.
@@ -224,8 +236,7 @@ Singleton {
     }
 
     function _streamCommand(modules) {
-        return [root.commandName, "sysmon", "stream", "--format", "jsonl", "--interval", String(
-                    root.configuredIntervalMs), "--modules", modules.join(",")];
+        return [root.commandName, "sysmon", "stream", "--format", "jsonl", "--interval", String(root.configuredIntervalMs), "--modules", modules.join(",")];
     }
 
     function _startStream() {
@@ -254,8 +265,7 @@ Singleton {
 
         const generation = root._streamGeneration;
         Qt.callLater(function () {
-            if (generation === root._streamGeneration && !root._streamProcess.running
-                    && root._startedGeneration !== generation) {
+            if (generation === root._streamGeneration && !root._streamProcess.running && root._startedGeneration !== generation) {
                 root._handleStreamStopped(generation, "failed_to_start", -1);
             }
         });
@@ -297,8 +307,7 @@ Singleton {
             root.state = "error";
             if (!root.errorMessage)
                 root.errorMessage = I18n.tr("System monitor service unavailable");
-            root.errorDetails = root.errorDetails || I18n.tr(
-                        "The automatic reconnect limit was reached. Check the system monitor backend and try again.");
+            root.errorDetails = root.errorDetails || I18n.tr("The automatic reconnect limit was reached. Check the system monitor backend and try again.");
             return;
         }
 
@@ -306,9 +315,7 @@ Singleton {
         root._retryDelayMs = Math.min(16000, 1000 * Math.pow(2, root.reconnectAttempt - 1));
         root.state = "reconnecting";
         if (!root.errorMessage) {
-            root.errorMessage = reason === "failed_to_start" ? I18n.tr(
-                                                                   "Could not start the system monitoring service") :
-                                                               I18n.tr("The system monitor data stream was interrupted");
+            root.errorMessage = reason === "failed_to_start" ? I18n.tr("Could not start the system monitoring service") : I18n.tr("The system monitor data stream was interrupted");
         }
         reconnectTimer.interval = root._retryDelayMs;
         reconnectTimer.restart();
@@ -340,11 +347,10 @@ Singleton {
 
         if (reason === "failed_to_start" || exitCode === 127) {
             root.errorMessage = I18n.tr("The system monitor backend could not be started");
-            root.errorDetails = I18n.tr("Install key-cli with its native system monitor and try again.");
+            root.errorDetails = I18n.tr("The system monitor backend is not available on this system.");
         } else if (reason === "data_timeout") {
             root.errorMessage = I18n.tr("System monitor data has not updated for a long time");
-            root.errorDetails = I18n.tr(
-                        "The data stream is not producing new snapshots at the expected interval.");
+            root.errorDetails = I18n.tr("The data stream is not producing new snapshots at the expected interval.");
         } else if (reason === "first_snapshot_timeout") {
             root.errorMessage = I18n.tr("The system monitor service did not return its first snapshot");
             root.errorDetails = I18n.tr("The system monitor started but did not produce JSONL data in time.");
@@ -353,106 +359,56 @@ Singleton {
             root.errorDetails = I18n.tr("Several consecutive lines failed JSON v1 validation.");
         } else {
             root.errorMessage = I18n.tr("The system monitor data stream exited unexpectedly");
-            root.errorDetails = exitCode >= 0 ? I18n.tr("System monitor exit code: %1").arg(exitCode) : I18n.tr(
-                                                    "The system monitor did not report an exit code");
+            root.errorDetails = exitCode >= 0 ? I18n.tr("System monitor exit code: %1").arg(exitCode) : I18n.tr("The system monitor did not report an exit code");
         }
 
         root._scheduleReconnect(reason);
     }
 
     function _isObject(value) {
-        return value !== null && typeof value === "object" && !Array.isArray(value);
+        return SystemMonitorMath.isObject(value);
     }
 
     function _isFiniteNumber(value) {
-        return typeof value === "number" && isFinite(value);
+        return SystemMonitorMath.isFiniteNumber(value);
     }
 
     function _validateSnapshot(snapshot, modules) {
-        if (!root._isObject(snapshot))
-            return I18n.tr("The top-level JSON value must be an object");
-        if (snapshot.schemaVersion !== root.supportedSchemaVersion)
-            return "schemaVersion";
-        if (!root._isFiniteNumber(snapshot.timestampMs) || !root._isFiniteNumber(snapshot.sequence) || !root._isFiniteNumber(
-                    snapshot.intervalMs) || snapshot.intervalMs < 0)
-            return I18n.tr("The timestamp, sequence number, or sampling interval is invalid");
-        if (modules.indexOf("cpu") >= 0 && !root._isObject(snapshot.cpu))
-            return I18n.tr("Missing or invalid CPU data fields");
-        if (modules.indexOf("memory") >= 0 && !root._isObject(snapshot.memory))
-            return I18n.tr("Missing or invalid memory data fields");
-        if (modules.indexOf("network") >= 0 && !root._isObject(snapshot.network))
-            return I18n.tr("Missing or invalid network data fields");
-        if (modules.indexOf("gpu") >= 0 && !Array.isArray(snapshot.gpus))
-            return I18n.tr("Missing or invalid GPU data fields");
-        if (modules.indexOf("disk") >= 0 && !Array.isArray(snapshot.disks))
-            return I18n.tr("Missing or invalid disk data fields");
-        if (!Array.isArray(snapshot.errors))
-            return I18n.tr("The devices and errors fields must be arrays");
-        return "";
+        return SystemMonitorMath.validateSnapshot(snapshot, modules, root.supportedSchemaVersion, text => I18n.tr(text));
     }
 
     function _appendHistory(values, value) {
-        if (!root._isFiniteNumber(value))
-            return values;
-        const next = values.slice(Math.max(0, values.length - root.historyLimit + 1));
-        next.push(value);
-        return next;
+        return SystemMonitorMath.appendHistory(values, value, root.historyLimit);
     }
 
     function _updateDiskHistories(devices) {
-        const nextReads = ({});
-        const nextWrites = ({});
-        for (let index = 0; index < devices.length; index += 1) {
-            const disk = devices[index];
-            const id = String(disk.device || "");
-            if (id === "")
-                continue;
-            nextReads[id] = root._appendHistory(root.diskReadHistories[id] || [], disk.readBytesPerSecond);
-            nextWrites[id] = root._appendHistory(root.diskWriteHistories[id] || [], disk.writeBytesPerSecond);
-        }
-        root.diskReadHistories = nextReads;
-        root.diskWriteHistories = nextWrites;
+        const next = SystemMonitorMath.updateDiskHistories(devices, root.diskReadHistories, root.diskWriteHistories, root.historyLimit);
+        root.diskReadHistories = next.reads;
+        root.diskWriteHistories = next.writes;
     }
 
     function _gpuId(gpu) {
-        if (!root._isObject(gpu))
-            return "";
-        return String(gpu.id || "").trim();
+        return SystemMonitorMath.gpuId(gpu);
     }
 
     function _gpuById(devices, id) {
-        const wanted = String(id || "");
-        for (let index = 0; index < devices.length; index += 1) {
-            if (root._gpuId(devices[index]) === wanted)
-                return devices[index];
-        }
-        return ({});
+        return SystemMonitorMath.gpuById(devices, id);
     }
 
     function _hasGpuId(devices, id) {
-        return root._gpuId(root._gpuById(devices, id)) !== "";
+        return SystemMonitorMath.hasGpuId(devices, id);
     }
 
     function _resolveAutoGpuId(devices) {
-        if (root._autoGpuId !== "" && root._hasGpuId(devices, root._autoGpuId))
-            return root._autoGpuId;
-
-        const ids = [];
-        for (let index = 0; index < devices.length; index += 1) {
-            const id = root._gpuId(devices[index]);
-            if (id !== "")
-                ids.push(id);
-        }
-        ids.sort();
-        root._autoGpuId = ids.length > 0 ? ids[0] : "";
+        root._autoGpuId = SystemMonitorMath.resolveAutoGpuId(devices, root._autoGpuId);
         return root._autoGpuId;
     }
 
     function _resolveSelectedGpuId(devices) {
         const preferred = String(UiPreferences.systemMonitorGpuId || "auto");
-        if (preferred !== "auto" && root._hasGpuId(devices, preferred))
-            return preferred;
-        return root._resolveAutoGpuId(devices);
+        const resolved = SystemMonitorMath.resolveSelectedGpuId(devices, preferred, root._autoGpuId);
+        root._autoGpuId = resolved.autoId;
+        return resolved.selected;
     }
 
     function _clearMonitorHistories() {
@@ -494,79 +450,25 @@ Singleton {
             root._stopStream();
     }
 
+    function _readSwapMeminfo(textMeminfo: string): void {
+        const totalKb = Number(textMeminfo.match(/^SwapTotal:\s*(\d+)/m)?.[1] ?? 0);
+        const freeKb = Number(textMeminfo.match(/^SwapFree:\s*(\d+)/m)?.[1] ?? 0);
+        root.swapTotalBytes = Math.max(0, totalKb) * 1024;
+        root.swapUsedBytes = Math.max(0, totalKb - freeKb) * 1024;
+    }
+
     function _commitSnapshot(snapshot) {
-        const requested = root.effectiveModules;
-        snapshot = Object.assign({}, snapshot);
-        const fields = {
-            cpu: "cpu",
-            memory: "memory",
-            gpu: "gpus",
-            disk: "disks",
-            network: "network"
-        };
-        Object.keys(fields).forEach(function (module) {
-            if (requested.indexOf(module) < 0)
-                delete snapshot[fields[module]];
-        });
-        const snapshotGpus = Array.isArray(snapshot.gpus) ? snapshot.gpus : root.gpus;
-        const nextSelectedGpuId = root._resolveSelectedGpuId(snapshotGpus);
-        if (nextSelectedGpuId !== root._effectiveGpuId)
-            root.gpuHistory = [];
-        root._effectiveGpuId = nextSelectedGpuId;
-        if (snapshot.cpu)
-            root.cpu = snapshot.cpu;
-        if (snapshot.memory)
-            root.memory = snapshot.memory;
-        if (Array.isArray(snapshot.gpus))
-            root.gpus = snapshot.gpus.slice();
-        if (Array.isArray(snapshot.disks)) {
-            root.disks = snapshot.disks.slice();
-            root._updateDiskHistories(root.disks);
-        }
-        if (snapshot.network)
-            root.network = snapshot.network;
-        root.errors = snapshot.errors.filter(function (error) {
-            return !error || !fields[error.module] || requested.indexOf(error.module) >= 0;
-        }).slice(0, 32);
-
-        const cpuUsage = snapshot.cpu ? snapshot.cpu.usagePercent : undefined;
-        root.cpuHistory = root._appendHistory(root.cpuHistory, cpuUsage);
-
-        root.memoryHistory = root._appendHistory(root.memoryHistory, snapshot.memory
-                                                 ? snapshot.memory.usagePercent : undefined);
-        const effectiveGpu = root._gpuById(snapshot.gpus || [], nextSelectedGpuId);
-        if (root._gpuId(effectiveGpu) !== "") {
-            root.gpuHistory = root._appendHistory(root.gpuHistory, effectiveGpu.utilizationPercent);
-        }
-        root.networkDownloadHistory = root._appendHistory(root.networkDownloadHistory, snapshot.network
-                                                          ? snapshot.network.downloadBytesPerSecond :
-                                                            undefined);
-        root.networkUploadHistory = root._appendHistory(root.networkUploadHistory, snapshot.network
-                                                        ? snapshot.network.uploadBytesPerSecond : undefined);
-
-        root.sourceTimestampMs = snapshot.timestampMs;
-        root.lastUpdatedMs = Date.now();
-        root.sequence = snapshot.sequence;
-        root.sourceIntervalMs = snapshot.intervalMs;
-        root._hasData = true;
-        root._timeoutRestartIssued = false;
-        root.reconnectAttempt = 0;
-        root._retryDelayMs = 1000;
-        root.errorMessage = "";
-        root.errorDetails = "";
-        root.state = "ready";
+        SystemMonitorMath.commitSnapshot(root, snapshot, () => swapMeminfo.reload());
     }
 
     function _consumeLine(line, process) {
-        if (root._terminationPending || (process !== root._streamProcess && process
-                                         !== root._replacementProcess))
+        if (root._terminationPending || (process !== root._streamProcess && process !== root._replacementProcess))
             return;
         const text = String(line || "").trim();
         if (text.length === 0)
             return;
         if (text.indexOf("Unknown command") >= 0 || text.indexOf("Unknown subcommand") >= 0) {
-            root.errorMessage = I18n.tr(
-                        "The backend does not support the current system monitoring interface");
+            root.errorMessage = I18n.tr("The backend does not support the current system monitoring interface");
             root.errorDetails = text;
             root._terminateStream("invalid_json");
             return;
@@ -593,7 +495,7 @@ Singleton {
             root.schemaMismatchCount += 1;
             root._fatalError = true;
             root.errorMessage = I18n.tr("System monitoring data schema is incompatible");
-            root.errorDetails = I18n.tr("Rebuild key-cli (schema v%1).").arg(root.supportedSchemaVersion);
+            root.errorDetails = I18n.tr("Unsupported system monitor schema v%1.").arg(root.supportedSchemaVersion);
             root.state = "error";
             root._terminateStream("schema_mismatch");
             return;
@@ -601,8 +503,7 @@ Singleton {
         if (validationError !== "") {
             root.malformedLineCount += 1;
             process.malformedLines += 1;
-            root.errorMessage = root.hasData ? root.errorMessage : I18n.tr(
-                                                   "System monitor data returned by the backend is incomplete");
+            root.errorMessage = root.hasData ? root.errorMessage : I18n.tr("System monitor data returned by the backend is incomplete");
             root.errorDetails = validationError;
             if (process.malformedLines >= 3 && root._streamProcess.running) {
                 root._terminateStream("invalid_json");
@@ -632,15 +533,13 @@ Singleton {
         if (text.length === 0)
             return;
         if (text.indexOf("Unknown command") >= 0 || text.indexOf("Unknown subcommand") >= 0) {
-            root.errorMessage = I18n.tr(
-                        "The backend does not support the current system monitoring interface");
+            root.errorMessage = I18n.tr("The backend does not support the current system monitoring interface");
             root.errorDetails = text;
             root._terminateStream("invalid_json");
             return;
         }
 
-        const next = root.diagnostics.slice(Math.max(0, root.diagnostics.length - root.maximumDiagnosticLines
-                                                     + 1));
+        const next = root.diagnostics.slice(Math.max(0, root.diagnostics.length - root.maximumDiagnosticLines + 1));
         next.push(text.slice(0, 256));
         root.diagnostics = next;
         root.errorDetails = next.join("\n").slice(-root.maximumDiagnosticCharacters);
@@ -649,6 +548,7 @@ Singleton {
     onConfiguredIntervalMsChanged: root._applyConfiguredInterval()
 
     Connections {
+        id: gpuPreferenceConnection
         target: UiPreferences
 
         function onSystemMonitorGpuIdChanged() {
@@ -667,6 +567,7 @@ Singleton {
     }
 
     Timer {
+        id: sampleWatchdogTimer
         interval: 1000
         repeat: true
         running: root.active
@@ -679,8 +580,7 @@ Singleton {
             if (!root.hasData) {
                 const firstSnapshotAfter = Math.max(6000, root.configuredIntervalMs * 6);
                 if (now - root._streamStartedAtMs > firstSnapshotAfter && !root._terminationPending) {
-                    root.errorMessage = I18n.tr(
-                                "The system monitor service did not return its first snapshot");
+                    root.errorMessage = I18n.tr("The system monitor service did not return its first snapshot");
                     root.errorDetails = I18n.tr("Restarting the system monitor data stream.");
                     root._terminateStream("first_snapshot_timeout");
                 }
@@ -708,8 +608,7 @@ Singleton {
         repeat: false
         onTriggered: {
             const processId = Number(root._streamProcess.processId);
-            if (root._streamProcess.running && root._startedGeneration === root._streamGeneration && isFinite(
-                        processId) && processId > 0) {
+            if (root._streamProcess.running && root._startedGeneration === root._streamGeneration && isFinite(processId) && processId > 0) {
                 root._streamProcess.signal(9);
                 return;
             }
@@ -722,12 +621,12 @@ Singleton {
     }
 
     Timer {
+        id: replacementWatchdogTimer
         interval: 1000
         repeat: true
         running: root._replacementProcess !== null
         onTriggered: {
-            if (Date.now() - root._replacementProcess.startedAtMs > Math.max(6000, root.configuredIntervalMs
-                                                                             * 6))
+            if (Date.now() - root._replacementProcess.startedAtMs > Math.max(6000, root.configuredIntervalMs * 6))
                 root._terminateStream("first_snapshot_timeout");
         }
     }
@@ -804,12 +703,30 @@ Singleton {
             Qt.callLater(function () {
                 if (generation !== collector.generation || collector.running)
                     return;
-                collector.stopped(collector.didStart ? (root._forcedRestartReason || "unexpected_exit") :
-                                                       "failed_to_start", -1);
+                collector.stopped(collector.didStart ? (root._forcedRestartReason || "unexpected_exit") : "failed_to_start", -1);
             });
         }
     }
 
+    FileView {
+        id: swapMeminfo
+        path: "/proc/meminfo"
+        preload: false
+        printErrors: false
+        onLoaded: root._readSwapMeminfo(text())
+        onLoadFailed: {
+            root.swapTotalBytes = 0;
+            root.swapUsedBytes = 0;
+        }
+    }
+
+    Component.onCompleted: {
+        ShellStartupService.registerQmlResource("SystemMonitorService", "connections", gpuPreferenceConnection);
+        ShellStartupService.registerQmlResource("SystemMonitorService", "timer", reconnectTimer);
+        ShellStartupService.registerQmlResource("SystemMonitorService", "timer", sampleWatchdogTimer);
+        ShellStartupService.registerQmlResource("SystemMonitorService", "timer", forceStopTimer);
+        ShellStartupService.registerQmlResource("SystemMonitorService", "timer", replacementWatchdogTimer);
+    }
     MonitorStream {
         id: firstStream
     }
@@ -818,7 +735,26 @@ Singleton {
     }
 
     Component.onDestruction: {
+        ShellStartupService.unregisterQmlResources("SystemMonitorService", [
+            {
+                "object": gpuPreferenceConnection
+            },
+            {
+                "object": reconnectTimer
+            },
+            {
+                "object": sampleWatchdogTimer
+            },
+            {
+                "object": forceStopTimer
+            },
+            {
+                "object": replacementWatchdogTimer
+            }
+        ]);
         reconnectTimer.stop();
+        sampleWatchdogTimer.stop();
+        replacementWatchdogTimer.stop();
         forceStopTimer.stop();
         if (firstStream) {
             firstStream.running = false;

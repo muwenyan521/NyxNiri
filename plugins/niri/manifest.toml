@@ -10,9 +10,20 @@
 # colors.kdl stores dynamic Material You palette rendered by Noctalia.
 schemaVersion = 1
 id = "niri"
+category = "compositor"
 kinds = ["config"]
-preserve = ["monitor.kdl", "effects.kdl", "effects_normal.kdl", "glow.kdl", "colors.kdl", "noctalia.kdl", "eyecare_temp"]
+description = { zh = "主力平铺 Wayland 合成器（官方默认）", en = "Primary tiling Wayland compositor (official default)" }
+preserve = ["monitor.kdl", "effects.kdl", "effects_normal.kdl", "glow.kdl", "colors.kdl", "noctalia.kdl", "eyecare_temp", "layout.kdl"]
 chmod = ["scripts/*.sh", "scripts/*.py"]
+
+[compositor]
+outputs_cmd = ["niri", "msg", "outputs"]
+main = true
+start_cmd = "niri-session"
+capabilities = ["super-key-a11y"]
+
+[forms]
+reload = ["niri", "msg", "action", "load-config-file"]
 
 [forms.effects]
 target = "effects_normal.kdl"
@@ -23,3 +34,8 @@ default = "default"
 target = "glow.kdl"
 source_dir = "glow"
 default = "default"
+
+[forms.layout]
+target = "layout.kdl"
+source_dir = "layout"
+default = "expressive"

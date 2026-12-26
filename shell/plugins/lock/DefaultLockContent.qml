@@ -1,18 +1,23 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Effects
 import qs.commons
 import qs.services
 import qs.ui
 import qs.commons.i18n
+import qs.ui.m3 as M3
 
 Item {
     id: root
 
     required property var context
+    property bool active: true
     property date now: new Date()
+    property string dateText: ""
+    property string _dateKey: ""
     readonly property bool authenticating: context.authRevealed
     readonly property bool busy: context.unlockInProgress
-    readonly property real uiScale: Math.min(1, (width - 48) / 360, height / 720)
+    readonly property real uiScale: Math.max(0, Math.min(1, (width - 48) / 360, height / 720))
     readonly property real contentWidth: 360 * uiScale
     readonly property real avatarSize: 240 * uiScale
     readonly property real fieldHeight: 64 * uiScale
@@ -20,17 +25,13 @@ Item {
     property real authScale: authenticating ? 1 : 0.94
 
     Behavior on clockScale {
-        NumberAnimation {
-            duration: 380
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.4, 0, 0.2, 1, 1, 1]
+        M3.SpatialAnim {
+            speed: M3Motion.normal
         }
     }
     Behavior on authScale {
-        NumberAnimation {
-            duration: 460
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.16, 1, 0.3, 1, 1, 1]
+        M3.SpatialAnim {
+            speed: M3Motion.slow
         }
     }
     property real clockOpacity: authenticating ? 0 : 1
@@ -42,43 +43,49 @@ Item {
         capture.forceAuthFocus();
     }
 
+    function refreshDate() {
+        const date = root.now;
+        const key = date.getFullYear() + "-" + (date.getMonth() + 1) + "-" + date.getDate()
+            + "|" + I18n.language + "|" + Qt.uiLanguage;
+        if (key === root._dateKey)
+            return;
+        root._dateKey = key;
+        root.dateText = date.toLocaleDateString(Qt.locale(Qt.uiLanguage), I18n.tr("yyyy MMMM d, dddd"));
+    }
+
     // Independent effects and spatial curves keep the incoming form legible
     // while the clock clears it. Reversing midway continues from current values.
     Behavior on clockOpacity {
-        NumberAnimation {
-            duration: 240
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.3, 0, 0.8, 0.15, 1, 1]
+        M3.EffectsAnim {
+            speed: M3Motion.fast
         }
     }
     Behavior on clockOffset {
-        NumberAnimation {
-            duration: 380
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.4, 0, 0.2, 1, 1, 1]
+        M3.SpatialAnim {
+            speed: M3Motion.normal
         }
     }
     Behavior on authOpacity {
-        NumberAnimation {
-            duration: 360
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.4, 0, 0.2, 1, 1, 1]
+        M3.EffectsAnim {
+            speed: M3Motion.normal
         }
     }
     Behavior on authOffset {
-        NumberAnimation {
-            duration: 460
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.16, 1, 0.3, 1, 1, 1]
+        M3.SpatialAnim {
+            speed: M3Motion.slow
         }
     }
 
     Timer {
         id: clockTimer
         interval: 1000
-        running: true
+        running: root.active
         repeat: true
-        onTriggered: root.now = new Date()
+        triggeredOnStart: true
+        onTriggered: {
+            root.now = new Date();
+            root.refreshDate();
+        }
     }
 
     Connections {
@@ -110,6 +117,7 @@ Item {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: 24
+        active: root.active
     }
 
     Column {
@@ -125,23 +133,23 @@ Item {
             spacing: 18
 
             Text {
-                text: (UiPreferences.useTwelveHourClock ? String((root.now.getHours() + 11) % 12 + 1) : String(
-                                                              root.now.getHours()).padStart(2, "0")) + ":"
-                      + Qt.formatTime(root.now, "mm")
+                text: (UiPreferences.useTwelveHourClock ? String((root.now.getHours() + 11) % 12 + 1) : String(root.now.getHours()).padStart(2, "0")) + ":" + Qt.formatTime(root.now, "mm")
                 color: "white"
                 font.family: Fonts.numeric
                 font.pixelSize: Math.min(root.width * 0.19, root.height * 0.24, 240)
                 font.weight: Font.DemiBold
-                renderType: Text.NativeRendering
+                renderType: Fonts.renderType
+                font.hintingPreference: Fonts.hintingPreference
             }
 
             Text {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: parent.height * 0.18
                 visible: UiPreferences.useTwelveHourClock
-                text: root.now.getHours() < 12 ? Qt.locale(Qt.uiLanguage).amText : Qt.locale(
-                                                     Qt.uiLanguage).pmText
+                text: root.now.getHours() < 12 ? Qt.locale(Qt.uiLanguage).amText : Qt.locale(Qt.uiLanguage).pmText
                 color: "white"
+                renderType: Fonts.renderType
+                font.hintingPreference: Fonts.hintingPreference
                 font.family: Fonts.numeric
                 font.pixelSize: Math.min(root.width * 0.045, 48)
                 font.weight: Font.Medium
@@ -150,8 +158,10 @@ Item {
 
         Text {
             width: parent.width
-            text: root.now.toLocaleDateString(Qt.locale(Qt.uiLanguage), I18n.tr("yyyy MMMM d, dddd"))
+            text: root.dateText
             color: "white"
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             font.family: Fonts.ui
             font.pixelSize: Math.min(26, root.width * 0.035)
             horizontalAlignment: Text.AlignHCenter
@@ -178,6 +188,8 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: SystemIdentityService.accountName.slice(0, 1).toUpperCase()
+                renderType: Fonts.renderType
+                font.hintingPreference: Fonts.hintingPreference
                 font.family: Fonts.ui
                 font.pixelSize: parent.width * 0.4
                 color: "#F5F7FA"
@@ -186,7 +198,9 @@ Item {
             Image {
                 anchors.fill: parent
                 source: AvatarService.avatarUrl
+                sourceSize: Qt.size(Math.max(1, Math.ceil(width * Screen.devicePixelRatio)), Math.max(1, Math.ceil(height * Screen.devicePixelRatio)))
                 fillMode: Image.PreserveAspectCrop
+                cache: false
                 visible: status === Image.Ready
                 layer.enabled: true
                 layer.effect: MultiEffect {
@@ -215,8 +229,10 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 text: SystemIdentityService.accountName
                 color: "white"
+                renderType: Fonts.renderType
+                font.hintingPreference: Fonts.hintingPreference
                 font.family: Fonts.ui
-                font.pixelSize: 40 * root.uiScale
+                font.pixelSize: NexusStyle.font.displaySmall * root.uiScale
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
@@ -248,8 +264,10 @@ Item {
                     anchors.centerIn: parent
                     visible: root.context.currentText.length === 0 && !root.busy
                     text: I18n.tr("Password")
+                    renderType: Fonts.renderType
+                    font.hintingPreference: Fonts.hintingPreference
                     font.family: Fonts.ui
-                    font.pixelSize: 20 * root.uiScale
+                    font.pixelSize: NexusStyle.font.titleLarge * root.uiScale
                     color: "#4D5861"
                 }
 
@@ -260,8 +278,7 @@ Item {
                 ListView {
                     id: dotsView
                     readonly property real availableWidth: field.width - 48 * root.uiScale
-                    readonly property real naturalWidth: count > 0 ? count * (26 * root.uiScale) - spacing + 8
-                                                                     * root.uiScale : 0
+                    readonly property real naturalWidth: count > 0 ? count * (26 * root.uiScale) - spacing + 8 * root.uiScale : 0
                     anchors.centerIn: parent
                     width: Math.min(availableWidth, naturalWidth)
                     leftMargin: 4 * root.uiScale
@@ -278,30 +295,21 @@ Item {
                     contentX: Math.max(0, naturalWidth - availableWidth) - leftMargin
                     cacheBuffer: 52 * root.uiScale
                     Behavior on contentX {
-                        NumberAnimation {
-                            duration: 160
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+                        M3.SpatialAnim {
+                            speed: M3Motion.fast
+                            schemeOverride: "standard"
                         }
                     }
                     Behavior on width {
-                        NumberAnimation {
-                            duration: 180
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+                        M3.SpatialAnim {
+                            speed: M3Motion.fast
                         }
                     }
 
                     delegate: Item {
                         id: dot
                         readonly property real viewportCenter: x + width / 2 - dotsView.contentX
-                        readonly property real edgeFade: dotsView.naturalWidth > dotsView.availableWidth
-                                                         ? Math.min(1, Math.max(0, viewportCenter / (14
-                                                                                                     * root.uiScale)),
-                                                                    Math.max(0, (dotsView.width
-                                                                                 - viewportCenter) / (14
-                                                                                                      * root.uiScale))) :
-                                                           1
+                        readonly property real edgeFade: dotsView.naturalWidth > dotsView.availableWidth ? Math.min(1, Math.max(0, viewportCenter / (14 * root.uiScale)), Math.max(0, (dotsView.width - viewportCenter) / (14 * root.uiScale))) : 1
                         opacity: edgeFade
                         width: 16 * root.uiScale
                         height: 28 * root.uiScale
@@ -317,25 +325,21 @@ Item {
                             height: width
                             radius: width / 2
                             color: "#20252B"
-                            NumberAnimation {
+                            M3.EffectsAnim {
                                 id: appear
+                                speed: M3Motion.fast
                                 running: true
                                 target: circle
                                 properties: "scale,opacity"
                                 from: 0
                                 to: 1
-                                duration: 220
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: [0.16, 1, 0.3, 1, 1, 1]
                             }
-                            NumberAnimation {
+                            M3.EffectsAnim {
                                 id: disappear
+                                speed: M3Motion.fast
                                 target: circle
                                 properties: "scale,opacity"
                                 to: 0
-                                duration: 160
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: [0.3, 0, 1, 1, 1, 1]
                                 onFinished: dot.ListView.delayRemove = false
                             }
                         }
@@ -354,25 +358,21 @@ Item {
                     SequentialAnimation {
                         id: failureFlash
                         loops: 2
-                        NumberAnimation {
+                        M3.EffectsAnim {
+                            speed: M3Motion.fast
                             target: errorBorder
                             property: "opacity"
                             from: 0
                             to: 1
-                            duration: 120
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
                         }
                         PauseAnimation {
                             duration: 80
                         }
-                        NumberAnimation {
+                        M3.EffectsAnim {
+                            speed: M3Motion.fast
                             target: errorBorder
                             property: "opacity"
                             to: 0
-                            duration: 180
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: [0.3, 0, 1, 1, 1, 1]
                         }
                         PauseAnimation {
                             duration: 80
@@ -380,21 +380,27 @@ Item {
                     }
                 }
 
-                InlineBusyIndicator {
+                M3.LoadingIndicator {
                     anchors.centerIn: parent
-                    busy: root.busy && root.context.currentText.length === 0
-                    spinnerColor: "#20252B"
+                    size: M3Tokens.size.iconM
+                    contained: false
+                    running: root.busy && root.context.currentText.length === 0
+                    visible: running
+                    indicatorColor: "#20252B"
                 }
             }
         }
     }
 
-    InlineBusyIndicator {
+    M3.LoadingIndicator {
         anchors.top: authRow.bottom
         anchors.topMargin: 12 * root.uiScale
         anchors.horizontalCenter: parent.horizontalCenter
-        busy: root.busy && root.context.currentText.length > 0
-        spinnerColor: "#F5F7FA"
+        size: M3Tokens.size.iconM
+        contained: false
+        running: root.busy && root.context.currentText.length > 0
+        visible: running
+        indicatorColor: "#F5F7FA"
         opacity: root.authOpacity
     }
 

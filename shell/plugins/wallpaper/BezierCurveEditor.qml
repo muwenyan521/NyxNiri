@@ -3,10 +3,11 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 import Quickshell
-import qs.app
+import qs.services
 import qs.commons
 import qs.ui
 import qs.commons.i18n
+import qs.ui.m3 as M3
 
 Item {
     id: root
@@ -193,9 +194,7 @@ Item {
             return t < 0.5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2;
         }
         if (mode === "circ")
-            return t < 0.5 ? (1 - Math.sqrt(1 - Math.pow(2 * t, 2))) / 2 : (Math.sqrt(1 - Math.pow(-2 * t + 2,
-                                                                                                   2)) + 1)
-                             / 2;
+            return t < 0.5 ? (1 - Math.sqrt(1 - Math.pow(2 * t, 2))) / 2 : (Math.sqrt(1 - Math.pow(-2 * t + 2, 2)) + 1) / 2;
 
         return t;
     }
@@ -235,8 +234,7 @@ Item {
     }
 
     function pointFromMouse(mx, my) {
-        return [clamp01((mx - chart.plotLeft) / chart.plotSize), clamp01(1 - (my - chart.plotTop)
-                                                                         / chart.plotSize)];
+        return [clamp01((mx - chart.plotLeft) / chart.plotSize), clamp01(1 - (my - chart.plotTop) / chart.plotSize)];
     }
 
     function hitTest(mx, my) {
@@ -259,8 +257,7 @@ Item {
     function coordinateListText() {
         const p1 = rawP1();
         const p2 = rawP2();
-        return formatNumber(p1[0]) + ", " + formatNumber(p1[1]) + ", " + formatNumber(p2[0]) + ", " + formatNumber(
-                    p2[1]);
+        return formatNumber(p1[0]) + ", " + formatNumber(p1[1]) + ", " + formatNumber(p2[0]) + ", " + formatNumber(p2[1]);
     }
 
     function copyCoordinateList() {
@@ -393,8 +390,7 @@ Item {
 
     function animationReachedTarget() {
         const next = animationTargetCurve;
-        return Math.abs(renderX1 - next[0]) < 0.0001 && Math.abs(renderY1 - next[1]) < 0.0001 && Math.abs(
-                    renderX2 - next[2]) < 0.0001 && Math.abs(renderY2 - next[3]) < 0.0001;
+        return Math.abs(renderX1 - next[0]) < 0.0001 && Math.abs(renderY1 - next[1]) < 0.0001 && Math.abs(renderX2 - next[2]) < 0.0001 && Math.abs(renderY2 - next[3]) < 0.0001;
     }
 
     function repaintChart() {
@@ -435,8 +431,7 @@ Item {
         to: 1
         easing.type: Easing.Linear
         onStopped: {
-            if ((root.playbackDirection > 0 && root.playhead >= 1) || (root.playbackDirection < 0
-                                                                       && root.playhead <= 0))
+            if ((root.playbackDirection > 0 && root.playhead >= 1) || (root.playbackDirection < 0 && root.playhead <= 0))
                 root.playing = false;
         }
     }
@@ -444,40 +439,36 @@ Item {
     ParallelAnimation {
         id: controlPointAnimation
 
-        NumberAnimation {
+        M3.SpatialAnim {
+            speed: M3Motion.normal
+            schemeOverride: "standard"
             target: root
             property: "renderX1"
             to: root.animationTargetCurve[0]
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
         }
 
-        NumberAnimation {
+        M3.SpatialAnim {
+            speed: M3Motion.normal
+            schemeOverride: "standard"
             target: root
             property: "renderY1"
             to: root.animationTargetCurve[1]
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
         }
 
-        NumberAnimation {
+        M3.SpatialAnim {
+            speed: M3Motion.normal
+            schemeOverride: "standard"
             target: root
             property: "renderX2"
             to: root.animationTargetCurve[2]
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
         }
 
-        NumberAnimation {
+        M3.SpatialAnim {
+            speed: M3Motion.normal
+            schemeOverride: "standard"
             target: root
             property: "renderY2"
             to: root.animationTargetCurve[3]
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
         }
 
         onStopped: {
@@ -504,7 +495,7 @@ Item {
         id: chartColumn
 
         anchors.fill: parent
-        spacing: 8
+        spacing: M3Tokens.spacing.small
 
         Item {
             Layout.alignment: Qt.AlignLeft
@@ -622,8 +613,7 @@ Item {
                 enabled: root.editable
                 hoverEnabled: true
                 preventStealing: true
-                cursorShape: root.activePoint >= 0 || root.hitTest(mouseX, mouseY) >= 0
-                             ? Qt.PointingHandCursor : Qt.ArrowCursor
+                cursorShape: root.activePoint >= 0 || root.hitTest(mouseX, mouseY) >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
 
                 onPressed: mouse => {
                     if (mouse.button !== Qt.LeftButton) {
@@ -692,18 +682,18 @@ Item {
 
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
+                spacing: M3Tokens.dp(10)
 
                 Repeater {
                     model: [({
-                                 "index": 0
-                             }), ({
-                                      "index": 1
-                                  }), ({
-                                           "index": 2
-                                       }), ({
-                                                "index": 3
-                                            })]
+                                "index": 0
+                            }), ({
+                                "index": 1
+                            }), ({
+                                "index": 2
+                            }), ({
+                                "index": 3
+                            })]
 
                     delegate: Item {
                         id: coordItem
@@ -716,25 +706,21 @@ Item {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: Appearance.rounding.extraSmall
-                            color: coordItem.editing ? Appearance.colors.colLayer2 : "transparent"
+                            radius: M3Tokens.shape.extraSmall
+                            color: coordItem.editing ? M3Tokens.color.m3surfaceContainerHigh : "transparent"
                             border.width: coordItem.editing ? 1 : 0
-                            border.color: root.coordinateInvalid ? Appearance.colors.colError :
-                                                                   Appearance.applyAlpha(
-                                                                       Appearance.colors.colOnSurfaceVariant,
-                                                                       0.28)
+                            border.color: root.coordinateInvalid ? M3Tokens.color.m3error : Appearance.applyAlpha(M3Tokens.color.m3onSurfaceVariant, 0.28)
                         }
 
-                        Text {
+                        StyledText {
                             id: coordText
 
                             anchors.centerIn: parent
                             visible: !coordItem.editing
                             text: root.coordinateText(coordItem.modelData.index)
-                            color: coordMouse.containsMouse ? Appearance.colors.colOnSurface :
-                                                              Appearance.colors.colOnSurfaceVariant
-                            font.family: Fonts.mono
-                            font.pixelSize: 13
+                            color: coordMouse.containsMouse ? M3Tokens.color.m3onSurface : M3Tokens.color.m3onSurfaceVariant
+                            font.family: M3Tokens.font.mono
+                            font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.monoSmall)
                             font.weight: Font.Medium
                         }
 
@@ -743,15 +729,17 @@ Item {
 
                             anchors.fill: parent
                             visible: coordItem.editing
+                            renderType: M3Tokens.font.renderType
+                            font.hintingPreference: M3Tokens.font.hintingPreference
                             text: root.coordinateDraft
-                            color: Appearance.colors.colOnSurface
-                            selectedTextColor: Appearance.colors.colOnPrimary
-                            selectionColor: Appearance.colors.colPrimary
+                            color: M3Tokens.color.m3onSurface
+                            selectedTextColor: M3Tokens.color.m3onPrimary
+                            selectionColor: M3Tokens.color.m3primary
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             selectByMouse: true
-                            font.family: Fonts.mono
-                            font.pixelSize: 13
+                            font.family: M3Tokens.font.mono
+                            font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.monoSmall)
                             padding: 0
                             leftPadding: 0
                             rightPadding: 0
@@ -794,14 +782,11 @@ Item {
                     }
                 }
 
-                IconButton {
-                    controlSize: 28
-                    iconName: "content_copy"
-                    iconSize: 16
-                    iconColor: Appearance.colors.colOnSurfaceVariant
+                M3.IconButton {
+                    size: "xs"
+                    variant: "standard"
+                    icon: "content_copy"
                     accessibleName: I18n.tr("Copy coordinates")
-                    hoverStateLayerColor: Appearance.colors.colLayer2Hover
-                    pressedStateLayerColor: Appearance.colors.colLayer2Active
                     onClicked: root.copyCoordinateList()
                 }
             }

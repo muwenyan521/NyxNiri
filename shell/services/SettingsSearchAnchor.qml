@@ -1,7 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.commons
+import qs.ui
 import qs.services
+import qs.ui.m3 as M3
 
 // The runtime half of a manifest-declared search anchor: the section it is
 // attached to registers itself by anchor id (the title/context/icon data
@@ -14,6 +16,7 @@ Item {
     required property Item target
     property bool registerAnchor: true
     property bool wholePage: false
+    property string owner: ""
     property int requestSerial: -1
     property real highlightOpacity: 0
     visible: false
@@ -28,6 +31,14 @@ Item {
             ancestors[index].ensurePolished();
     }
 
+    function resolveOwner() {
+        for (let item = root.parent; item; item = item.parent) {
+            if ("searchAnchorOwner" in item && String(item.searchAnchorOwner) !== "")
+                return String(item.searchAnchorOwner);
+        }
+        return "";
+    }
+
     function reveal(serial) {
         if (!target || !target.visible || target.width <= 0 || target.height <= 0)
             return false;
@@ -39,8 +50,7 @@ Item {
             if (item instanceof Flickable) {
                 item.cancelFlick();
                 const point = target.mapToItem(item.contentItem, 0, 0);
-                item.contentY = Math.max(item.originY, Math.min(point.y - Metrics.spacingM, item.originY + Math.max(
-                                                                    0, item.contentHeight - item.height)));
+                item.contentY = Math.max(item.originY, Math.min(point.y - Metrics.spacingM, item.originY + Math.max(0, item.contentHeight - item.height)));
             }
         }
         highlightOpacity = 1;
@@ -48,8 +58,11 @@ Item {
         return true;
     }
     Component.onCompleted: {
-        if (registerAnchor)
+        if (registerAnchor) {
+            if (root.owner === "")
+                root.owner = root.resolveOwner();
             SettingsSearch.registerSearchAnchor(root);
+        }
     }
     Component.onDestruction: {
         if (registerAnchor)
@@ -100,8 +113,8 @@ Item {
             opacity: root.highlightOpacity
             visible: opacity > 0
             Behavior on opacity {
-                NumberAnimation {
-                    duration: Appearance.animation.expressiveDefaultEffects.duration
+                M3.EffectsAnim {
+                    speed: M3Motion.normal
                 }
             }
         }

@@ -1,8 +1,10 @@
 import QtQuick
 import qs.commons
-import qs.app
+import qs.ui
+import qs.services
 import "../../commons/WallpaperSource.js" as WallpaperSource
 import qs.commons.i18n
+import qs.ui.m3 as M3
 
 Item {
     id: root
@@ -71,6 +73,7 @@ Item {
     }
 
     signal loadFailed(string source, string message)
+    signal contentReady(string source)
 
     function isColorSource(path) {
         return !WallpaperSource.isImage(path);
@@ -153,8 +156,7 @@ Item {
         }
         root.activeTransitionDurationMs = root.transitionDurationMs;
         root.activeTransitionEasingType = root.easingType(root.transitionEasingMode);
-        root.activeTransitionBezierCurve = root.transitionEasingMode === "customBezier"
-                ? root.transitionBezierCurve : [0, 0, 1, 1, 1, 1];
+        root.activeTransitionBezierCurve = root.transitionEasingMode === "customBezier" ? root.transitionBezierCurve : [0, 0, 1, 1, 1, 1];
         root.effectActive = true;
         transitionDelayTimer.restart();
     }
@@ -163,6 +165,7 @@ Item {
         if (root.nextSource === "" || !root.nextViewport.ready)
             return;
         root.lastError = "";
+        root.contentReady(root.nextSource);
         if (root.nextIsImmediate) {
             root.setImmediate(root.nextSource);
             return;
@@ -174,14 +177,19 @@ Item {
         const requested = path || "";
         root.lastError = "";
         if (requested === "") {
+            root.contentReady("");
             root.setImmediate("");
             return;
         }
 
-        if (requested === root.currentSource && !root.nextSource)
+        if (requested === root.currentSource && !root.nextSource) {
+            if (root.currentViewport && root.currentViewport.ready)
+                root.contentReady(requested);
             return;
+        }
 
         if (root.isColorSource(requested)) {
+            root.contentReady(requested);
             root.setImmediate(requested);
             return;
         }
@@ -199,9 +207,7 @@ Item {
             return;
         }
 
-        root.nextIsImmediate = root.currentSource === "" || root.isColorSource(root.currentSource) || immediate
-                || !root.transitionsEnabled || root.transitionType === "none" || root.transitionDurationMs
-                <= 0;
+        root.nextIsImmediate = root.currentSource === "" || root.isColorSource(root.currentSource) || immediate || !root.transitionsEnabled || root.transitionType === "none" || root.transitionDurationMs <= 0;
         root.activeTransition = root.nextIsImmediate ? "none" : root.chooseTransition();
         if (root.activeTransition === "none")
             root.nextIsImmediate = true;
@@ -214,9 +220,7 @@ Item {
     }
 
     function handleViewportReady(viewport) {
-        if (viewport !== root.nextViewport || root.nextSource === "" || transitionAnimation.running
-                || root.effectActive)
-
+        if (viewport !== root.nextViewport || root.nextSource === "" || transitionAnimation.running || root.effectActive)
             return;
         root.acceptPreparedImage();
     }
@@ -234,9 +238,7 @@ Item {
     onSourcePathChanged: requestWallpaper(sourcePath, false)
     onTransitionsEnabledChanged: {
         if (!root.transitionsEnabled && root.effectActive) {
-            const target = root.nextSource !== "" ? root.nextSource : (root.pendingSource !== ""
-                                                                       ? root.pendingSource :
-                                                                         root.currentSource);
+            const target = root.nextSource !== "" ? root.nextSource : (root.pendingSource !== "" ? root.pendingSource : root.currentSource);
             root.setImmediate(target);
         }
     }
@@ -504,22 +506,18 @@ Item {
         onTriggered: transitionAnimation.restart()
     }
 
-    NumberAnimation {
+    M3.SpatialAnim {
         id: transitionAnimation
-
+        speed: M3Motion.fast
         target: root
         property: "transitionProgress"
         from: 0
         to: 1
-        duration: root.activeTransitionDurationMs
-        easing.type: root.activeTransitionEasingType
-        easing.bezierCurve: root.activeTransitionBezierCurve
         onFinished: {
             root.currentViewportIndex = root.currentViewportIndex === 0 ? 1 : 0;
             root.nextViewport.sourcePath = "";
             root.transitionProgress = 0;
             root.effectActive = false;
-
             if (root.pendingSource !== "") {
                 const pending = root.pendingSource;
                 root.pendingSource = "";

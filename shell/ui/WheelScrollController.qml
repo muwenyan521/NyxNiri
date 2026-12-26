@@ -1,5 +1,7 @@
 import QtQuick
 import qs.commons
+import qs.ui
+import qs.ui.m3 as M3
 
 MouseArea {
     id: root
@@ -23,14 +25,8 @@ MouseArea {
     scrollGestureEnabled: true
 
     readonly property bool horizontal: orientation === Qt.Horizontal
-    readonly property real minimum: horizontal ? flickable.originX - flickable.leftMargin : flickable.originY
-                                                 - flickable.topMargin
-    readonly property real maximum: Math.max(minimum, horizontal ? flickable.originX + flickable.contentWidth
-                                                                   - flickable.width + flickable.rightMargin :
-                                                                   flickable.originY
-                                                                   + flickable.contentHeight
-                                                                   - flickable.height
-                                                                   + flickable.bottomMargin)
+    readonly property real minimum: horizontal ? flickable.originX - flickable.leftMargin : flickable.originY - flickable.topMargin
+    readonly property real maximum: Math.max(minimum, horizontal ? flickable.originX + flickable.contentWidth - flickable.width + flickable.rightMargin : flickable.originY + flickable.contentHeight - flickable.height + flickable.bottomMargin)
     property real destination: 0
     property real position: 0
     property bool writingPosition: false
@@ -99,7 +95,7 @@ MouseArea {
 
     onWheel: event => handleWheel(event)
     onEnabledChanged: if (!enabled)
-                          stop()
+        stop()
     onOrientationChanged: stop()
     onMinimumChanged: constrainAnimation()
     onMaximumChanged: constrainAnimation()
@@ -112,14 +108,12 @@ MouseArea {
         writingPosition = false;
     }
 
-    NumberAnimation {
+    M3.EffectsAnim {
         id: scrollAnimation
+        speed: M3Motion.normal
         target: root
         property: "position"
         alwaysRunToEnd: false
-        duration: Appearance.animation.scroll.duration
-        easing.type: Appearance.animation.scroll.type
-        easing.bezierCurve: Appearance.animation.scroll.bezierCurve
     }
 
     // Observe Flickable state through bindings. In Qt 6.11.2, asynchronous page

@@ -6,27 +6,28 @@ import qs.commons
 import qs.ui
 import qs.services
 import qs.commons.i18n
-import qs.ui
+import qs.ui.preferences
 
-// Connected devices shell (T3 M4): overview on the Nexus scaffold, Bluetooth
+// Connected devices shell (M3 Expressive): overview delegates its top-level
 // subpages load through SettingsPageHost and render their own subpage titles
 // + back arrows (the pre-M4 external subpage header is retired). Discovery
 // and device leases stay with their owning pages.
 Item {
     id: root
 
+    readonly property bool rendersPageTitle: true
+    property bool showCompactBack: false
     property int searchRequestSerial: -1
     property string currentView: "overview" // "overview", "pairing", "device"
     property string selectedAddress: ""
     property string selectedAdapterId: ""
     property bool presentationActive: false
     property var parentModal: null
+    readonly property bool subpageLoaded: subpageLoader.ready
 
-    readonly property var searchLeaf: currentView === "overview" ? overviewPage.flickable :
-                                                                   subpageLoader.item ? (
-                                                                                            subpageLoader.item.searchLeaf
-                                                                                            || subpageLoader.item) :
-                                                                                        root
+    signal compactBackRequested
+
+    readonly property var searchLeaf: currentView === "overview" ? overviewPage.flickable : subpageLoader.item ? (subpageLoader.item.searchLeaf || subpageLoader.item) : root
 
     function openSearchPath(path, serial) {
         const section = path.length ? path[0] : "overview";
@@ -46,13 +47,21 @@ Item {
             return "ready";
         if (!subpageLoader.ready || !subpageLoader.item)
             return "loading";
-        return typeof subpageLoader.item.openSearchPath === "function" ? subpageLoader.item.openSearchPath(
-                                                                             path.slice(1), serial) : "ready";
+        return typeof subpageLoader.item.openSearchPath === "function" ? subpageLoader.item.openSearchPath(path.slice(1), serial) : "ready";
+    }
+
+    function openSection(section) {
+        const wanted = String(section || "");
+        if (wanted === "bluetooth-pairing") {
+            root.currentView = "pairing";
+            return true;
+        }
+        root.currentView = "overview";
+        return false;
     }
 
     onCurrentViewChanged: {
-        if (SettingsSearch.searchTarget && !SettingsSearch.applyingSearch && searchRequestSerial
-                === SettingsSearch.searchSerial)
+        if (SettingsSearch.searchTarget && !SettingsSearch.applyingSearch && searchRequestSerial === SettingsSearch.searchSerial)
             SettingsSearch.cancelSearch();
         SettingsSearch.retrySearch();
     }
@@ -63,9 +72,16 @@ Item {
         root.currentView = "overview";
     }
 
+    function handleBack() {
+        if (root.currentView !== "overview") {
+            root.currentView = "overview";
+            return true;
+        }
+        return false;
+    }
+
     readonly property var selectedDevice: BluetoothService.devices.find(device => {
-        return device.address === root.selectedAddress && (root.selectedAdapterId.length === 0
-                                                           || device.adapterId === root.selectedAdapterId);
+        return device.address === root.selectedAddress && (root.selectedAdapterId.length === 0 || device.adapterId === root.selectedAdapterId);
     }) || null
 
     readonly property var savedDevices: BluetoothService.devices.filter(device => {
@@ -86,8 +102,7 @@ Item {
         if (device.blocked)
             return I18n.tr("Blocked");
         if (device.connected)
-            return device.batteryAvailable ? I18n.tr("Connected · %1%").arg(device.batteryLevel) : I18n.tr(
-                                                 "Connected");
+            return device.batteryAvailable ? I18n.tr("Connected · %1%").arg(device.batteryLevel) : I18n.tr("Connected");
         return "";
     }
 
@@ -130,19 +145,20 @@ Item {
 
         anchors.fill: parent
         visible: root.currentView === "overview"
+        showCompactBack: root.showCompactBack
         title: SpotlightCatalog.title("connected-devices")
+        onCompactBackRequested: root.compactBackRequested()
 
         ColumnLayout {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             width: overviewPage.cappedWidth
-            spacing: NexusStyle.padding.extraSmall / 2
+            spacing: M3Tokens.dp(2)
 
             InlineStatusBanner {
                 Layout.fillWidth: true
                 visible: root.statusMessage.length > 0
-                tone: BluetoothService.lastError.length > 0 || !BluetoothService.available ? "error" :
-                                                                                             "warning"
+                tone: BluetoothService.lastError.length > 0 || !BluetoothService.available ? "error" : "warning"
 
                 message: root.statusMessage
             }
@@ -198,14 +214,14 @@ Item {
 
             PreferenceInfo {
                 first: root.savedDevices.length === 0
+                visible: root.savedDevices.length === 0
                 icon: "devices_other"
                 label: I18n.tr("No saved devices")
             }
 
             PreferenceAction {
                 last: true
-                enabled: BluetoothService.available && BluetoothService.enabled && !BluetoothService.blocked
-                         && !BluetoothService.busy
+                enabled: BluetoothService.available && BluetoothService.enabled && !BluetoothService.blocked && !BluetoothService.busy
                 icon: "add"
                 text: I18n.tr("Pair new device")
                 onClicked: root.currentView = "pairing"
@@ -240,9 +256,7 @@ Item {
                     last: adapterRow.index === adapterList.count - 1
                     icon: adapterRow.modelData.blocked ? "bluetooth_disabled" : "settings_bluetooth"
                     text: adapterRow.modelData.name || adapterRow.modelData.id || I18n.tr("Bluetooth adapter")
-                    subtext: adapterRow.modelData.blocked ? I18n.tr("%1 · Blocked by rfkill").arg(
-                                                                adapterRow.modelData.id) :
-                                                            adapterRow.modelData.id
+                    subtext: adapterRow.modelData.blocked ? I18n.tr("%1 · Blocked by rfkill").arg(adapterRow.modelData.id) : adapterRow.modelData.id
                     checked: adapterRow.modelData.enabled
                     enabled: !adapterRow.modelData.blocked && !BluetoothService.busy
                     onToggled: BluetoothService.setAdapterEnabled(adapterRow.modelData, checked)

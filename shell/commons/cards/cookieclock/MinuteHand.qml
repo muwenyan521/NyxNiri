@@ -1,5 +1,7 @@
 import QtQuick
 import qs.commons
+import qs.ui
+import qs.ui.m3 as M3
 
 Item {
     id: root
@@ -22,18 +24,14 @@ Item {
         color: root.color
 
         Behavior on height {
-            NumberAnimation {
-                duration: Appearance.animation.standardSmall.duration
-                easing.type: Appearance.animation.standardSmall.type
-                easing.bezierCurve: Appearance.animation.standardSmall.bezierCurve
+            M3.SpatialAnim {
+                speed: M3Motion.fast
             }
         }
 
         Behavior on x {
-            NumberAnimation {
-                duration: Appearance.animation.standardSmall.duration
-                easing.type: Appearance.animation.standardSmall.type
-                easing.bezierCurve: Appearance.animation.standardSmall.bezierCurve
+            M3.SpatialAnim {
+                speed: M3Motion.fast
             }
         }
     }
@@ -41,9 +39,9 @@ Item {
     Behavior on rotation {
         RotationAnimation {
             direction: RotationAnimation.Clockwise
-            duration: Appearance.animation.standard.duration
-            easing.type: Appearance.animation.standard.type
-            easing.bezierCurve: Appearance.animation.standard.bezierCurve
+            duration: M3Motion.spatialSpec(M3Motion.normal).duration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: M3Motion.spatialSpec(M3Motion.normal).bezierCurve
         }
     }
 }

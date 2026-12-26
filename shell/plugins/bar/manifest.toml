@@ -25,17 +25,116 @@ order = 40
 aliases = ["general.bar"]
 
 [[settings]]
-id = "bar.section.components"
-route = "bar"
-title = "Components"
-context = "GeneralBarPage"
-icon = "view_agenda"
-aliases = ["general.bar.section.components"]
-
-[[settings]]
-id = "bar.section.position"
+id = "bar.appearance.position"
 route = "bar"
 title = "Position"
 context = "GeneralBarPage"
 icon = "dock_to_bottom"
-aliases = ["general.bar.section.position"]
+aliases = ["general.bar.section.position", "bar.section.position"]
+
+[[settings]]
+id = "bar.appearance.capsules"
+route = "bar"
+title = "Widget capsules"
+context = "GeneralBarPage"
+icon = "rounded_corner"
+aliases = ["capsule", "tint", "pill", "fused", "flat"]
+
+[[settings]]
+id = "bar.modules.components"
+route = "bar"
+title = "Components"
+context = "GeneralBarPage"
+icon = "view_agenda"
+aliases = ["general.bar.section.components", "bar.section.components"]
+
+[[settings]]
+id = "bar.modules.tray"
+route = "bar"
+title = "Tray"
+context = "GeneralBarPage"
+icon = "expand_more"
+aliases = ["general.bar.section.tray", "bar.section.tray"]
+
+# D4h: the three-state autohide segmented control (off / on / smart).
+[[settings]]
+id = "bar.behavior.autohide"
+route = "bar"
+title = "Autohide"
+context = "GeneralBarPage"
+icon = "visibility_off"
+aliases = ["general.bar.section.autohide", "bar.section.autohide"]
+
+[[settings]]
+id = "bar.behavior.screens"
+route = "bar"
+title = "Displays"
+context = "GeneralBarPage"
+icon = "monitor"
+aliases = ["screen", "monitor", "multi-monitor"]
+
+# ── Island (B1: merged from the retired island unit; one plugin, one bar) ────
+# The island is a bar layout part, so its settings live INSIDE the Bar tab:
+# bar.island is a routed subpage of bar (context GeneralBarPage), and the
+# horizontal-clock editor nests one level under bar as bar.island-clock
+# (manifest-schema nesting rule: dotted routes go one level deep only).
+
+[[settings]]
+id = "bar.island"
+source = "island/IslandPage.qml"
+title = "Island"
+description = "Visibility, satellite, indicators, and clock"
+context = "GeneralBarPage"
+icon = "toggle_off"
+group = "surfaces"
+order = 70
+
+[[settings]]
+id = "bar.island-clock"
+source = "island/HorizontalClockPage.qml"
+title = "Horizontal clock style"
+description = "Horizontal clock appearance"
+context = "IslandPage"
+icon = "schedule"
+group = "surfaces"
+order = 71
+
+[[settings]]
+id = "bar.island.section.horizontal-clock"
+route = "bar.island"
+title = "Horizontal clock"
+context = "IslandPage"
+icon = "toggle_off"
+
+[[settings]]
+id = "bar.island.section.keyboard-indicators"
+route = "bar.island"
+title = "Keyboard indicators"
+context = "IslandPage"
+icon = "settings"
+
+[[settings]]
+id = "bar.island.section.island-style"
+route = "bar.island"
+title = "Island"
+context = "IslandPage"
+icon = "toggle_off"
+
+[[settings]]
+id = "bar.island.section.recording"
+route = "bar.island"
+title = "Recording"
+context = "IslandPage"
+icon = "fiber_manual_record"
+
+[[settings]]
+id = "bar.island-clock.section.horizontal-clock-style"
+route = "bar.island-clock"
+title = "Horizontal clock style"
+context = "HorizontalClockPage"
+icon = "schedule"
+
+# B8.4: the old island hub/tools/lyrics/dashboard/closeAllOthers actions were
+# search promises with no IpcHandler behind them (Bar.qml only owns `state`).
+# They are removed from the search surface; niri-actions.json keeps the legacy
+# ids only so old binds keep a stable identity during migration.

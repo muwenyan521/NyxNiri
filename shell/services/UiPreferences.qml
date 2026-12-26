@@ -1,26 +1,46 @@
 pragma Singleton
 import QtCore
 import QtQuick
-import "../plugins/launcher/SpotlightAppOrder.js" as AppOrder
+import "../commons/SpotlightAppOrder.js" as AppOrder
 import Quickshell
 import Quickshell.Io
 import qs.commons
-import qs.app
-import "../plugins/launcher/SpotlightSearch.js" as SpotlightSearch
+import "../commons/SpotlightSearch.js" as SpotlightSearch
+import "../commons/i18n/Languages.js" as Languages
 import qs.commons.i18n
 
 Singleton {
     id: root
 
     readonly property string configDir: Paths.configHome
-    readonly property string filePath: configDir + "/ui-preferences.json"
+    readonly property string filePath: ConfigService.filePath
+    readonly property bool storeReady: ConfigService.storeReady
+    property string launcherStyle: "spotlight"
     property string spotlightSearchEngine: "google"
     readonly property var searchEngines: SpotlightSearch.engines
     property string spotlightAppOrder: "name"
     property string spotlightAppStyle: "list"
-    property string spotlightClipboardStyle: "default"
-    property bool dndEnabled: false
+    property string spotlightClipboardStyle: "notes"
+    property string clipboardAutoPasteMode: "auto"
+    property string clipboardOrderOnUse: "keep"
+    property bool dndEnabled: SessionState.dndEnabled
     property bool darkMode: PersonalizationConfig.themeMode === "dark"
+
+    Connections {
+        target: SessionState
+        function onDndEnabledChanged() {
+            root.dndEnabled = SessionState.dndEnabled;
+        }
+        function onControlPlaneResourceSamplingChanged() {
+            root.controlPlaneResourceSampling = SessionState.controlPlaneResourceSampling;
+        }
+        function onDrawerGridLayoutChanged() {
+            root.drawerGridLayout = SessionState.drawerGridLayout;
+        }
+        function onSystemCardsChanged() {
+            root.systemCards = SessionState.systemCards;
+        }
+    }
 
     Connections {
         target: PersonalizationConfig
@@ -37,19 +57,22 @@ Singleton {
     signal systemThemeModeObserved(string mode)
     property string language: root.systemLanguage
     property string weatherTemperatureUnit: "celsius"
+    property string weatherLocationMode: "auto"
+    property real weatherManualLatitude: 0.0
+    property real weatherManualLongitude: 0.0
+    property string weatherManualLocationName: ""
     property string systemTemperatureUnit: "celsius"
     property string systemMonitorGpuId: "auto"
     property string systemMonitorDiskDevice: ""
     property string systemMonitorNetworkInterface: ""
     property string storageCapacityDiskDevice: "follow-io"
     property int systemMonitorIntervalMs: 2000
-    // R11 control-plane self sampling. Default off: the sampler only ever
-    // runs while the Shell page is mounted AND this flag is true.
-    property bool controlPlaneResourceSampling: false
+    // R11 control-plane self sampling. Default off: persisted in SessionState.
+    property bool controlPlaneResourceSampling: SessionState.controlPlaneResourceSampling
     property bool useTwelveHourClock: true
     property string sidebarClockStyle: "digital"
     property int sidebarCookieSides: 14
-    property bool sidebarCookieConstantlyRotate: false
+    property bool sidebarCookieConstantlyRotate: true
     property bool sidebarCookieHourMarks: false
     property bool sidebarCookieTimeIndicators: true
     property string sidebarCookieDialStyle: "full"
@@ -57,40 +80,39 @@ Singleton {
     property string sidebarCookieMinuteHandStyle: "medium"
     property string sidebarCookieSecondHandStyle: "dot"
     property string sidebarCookieDateStyle: "bubble"
-    property bool storeReady: false
     property bool preferencesReady: false
+    property bool _systemThemePollingRequested: false
     property bool savePending: false
+    property var pendingExport: null
+    property var baselineExport: null
     property bool systemThemeWriteQueued: false
     property bool requestedDarkMode: false
     property bool startupAligned: false
     property string systemThemeLastError: ""
-    property var drawerGridLayout: ({})
-    property var systemCards: ({})
-    readonly property string defaultRecordingVideoDirectory: root.standardDirectory(
-                                                                 StandardPaths.MoviesLocation, "Videos")
-                                                             + "/Recordings"
-    readonly property string defaultRecordingGifDirectory: root.standardDirectory(
-                                                               StandardPaths.PicturesLocation, "Pictures")
-                                                           + "/GIFs"
-    readonly property string defaultRecordingMicrophoneDirectory: root.standardDirectory(
-                                                                      StandardPaths.MusicLocation, "Music")
-                                                                  + "/Recordings/Microphone"
-    readonly property string defaultRecordingSystemAudioDirectory: root.standardDirectory(
-                                                                       StandardPaths.MusicLocation, "Music")
-                                                                   + "/Recordings/System"
+    property bool _systemThemeWriterStarted: false
+    property var drawerGridLayout: SessionState.drawerGridLayout
+    property var systemCards: SessionState.systemCards
+    readonly property string defaultRecordingVideoDirectory: root.standardDirectory(StandardPaths.MoviesLocation, "Videos") + "/Recordings"
+    readonly property string defaultRecordingGifDirectory: root.standardDirectory(StandardPaths.PicturesLocation, "Pictures") + "/GIFs"
+    readonly property string defaultRecordingMicrophoneDirectory: root.standardDirectory(StandardPaths.MusicLocation, "Music") + "/Recordings/Microphone"
+    readonly property string defaultRecordingSystemAudioDirectory: root.standardDirectory(StandardPaths.MusicLocation, "Music") + "/Recordings/System"
     property string recordingVideoDirectory: defaultRecordingVideoDirectory
     property string recordingGifDirectory: defaultRecordingGifDirectory
     property string recordingMicrophoneDirectory: defaultRecordingMicrophoneDirectory
     property string recordingSystemAudioDirectory: defaultRecordingSystemAudioDirectory
 
     function normalizedLanguage(value) {
-        const s = String(value || "").trim().toLowerCase();
-        return s.startsWith("zh") ? "zh_CN" : "en_US";
+        return Languages.normalizeLanguage(value);
     }
 
-    readonly property string systemLanguage: {
-        const l = (Quickshell.env("LANG") || Quickshell.env("LC_ALL") || "en").toLowerCase();
-        return l.startsWith("zh") ? "zh_CN" : "en_US";
+    readonly property string systemLanguage: Languages.normalizeLanguage(Quickshell.env("LANG") || Quickshell.env("LC_ALL") || "")
+
+    function setLauncherStyle(value) {
+        const normalized = root.allowedValue(value, ["spotlight", "edge"], "spotlight");
+        if (root.launcherStyle === normalized)
+            return;
+        root.launcherStyle = normalized;
+        root.save();
     }
 
     function setSpotlightSearchEngine(value) {
@@ -120,16 +142,33 @@ Singleton {
     }
 
     function setSpotlightClipboardStyle(value) {
-        const normalized = root.allowedValue(value, ["default", "details"], "default");
+        const normalized = root.allowedValue(value, ["notes", "details", "default"], "notes");
         if (root.spotlightClipboardStyle === normalized)
             return;
         root.spotlightClipboardStyle = normalized;
         root.save();
     }
 
-    function setDndEnabled(value) {
-        root.dndEnabled = value;
+    function setClipboardAutoPasteMode(value) {
+        const normalized = root.allowedValue(value, ["auto", "ctrl_v", "ctrl_shift_v", "shift_insert"], "auto");
+        if (root.clipboardAutoPasteMode === normalized)
+            return;
+        root.clipboardAutoPasteMode = normalized;
         root.save();
+    }
+
+    function setClipboardOrderOnUse(value) {
+        const normalized = root.allowedValue(value, ["keep", "promote"], "keep");
+        if (root.clipboardOrderOnUse === normalized)
+            return;
+        root.clipboardOrderOnUse = normalized;
+        root.save();
+    }
+
+    function setDndEnabled(value) {
+        const next = !!value;
+        root.dndEnabled = next;
+        SessionState.setDndEnabled(next);
     }
 
     function toggleDnd() {
@@ -156,6 +195,40 @@ Singleton {
 
         root.weatherTemperatureUnit = normalized;
         root.save();
+    }
+
+    function normalizedWeatherLocationMode(value) {
+        return String(value || "").toLowerCase() === "manual" ? "manual" : "auto";
+    }
+
+    function setWeatherManualLocation(lat, lon, name) {
+        const latNum = Number(lat);
+        const lonNum = Number(lon);
+        if (!isFinite(latNum) || !isFinite(lonNum) || latNum < -90 || latNum > 90 || lonNum < -180 || lonNum > 180)
+            return false;
+
+        const cleanName = String(name || "").trim() || (latNum.toFixed(4) + ", " + lonNum.toFixed(4));
+        if (root.weatherLocationMode === "manual" && Math.abs(root.weatherManualLatitude - latNum) < 1e-6 && Math.abs(root.weatherManualLongitude - lonNum) < 1e-6 && root.weatherManualLocationName === cleanName)
+            return true;
+
+        root.weatherLocationMode = "manual";
+        root.weatherManualLatitude = latNum;
+        root.weatherManualLongitude = lonNum;
+        root.weatherManualLocationName = cleanName;
+        root.save();
+        return true;
+    }
+
+    function clearWeatherManualLocation() {
+        if (root.weatherLocationMode === "auto" && root.weatherManualLatitude === 0.0 && root.weatherManualLongitude === 0.0 && root.weatherManualLocationName === "")
+            return true;
+
+        root.weatherLocationMode = "auto";
+        root.weatherManualLatitude = 0.0;
+        root.weatherManualLongitude = 0.0;
+        root.weatherManualLocationName = "";
+        root.save();
+        return true;
     }
 
     function setSystemTemperatureUnit(value) {
@@ -250,7 +323,7 @@ Singleton {
             return;
 
         root.controlPlaneResourceSampling = enabled;
-        root.save();
+        SessionState.setControlPlaneResourceSampling(enabled);
     }
 
     function allowedValue(value, allowed, fallback) {
@@ -303,26 +376,22 @@ Singleton {
     }
 
     function setSidebarCookieHourHandStyle(value) {
-        root.sidebarCookieHourHandStyle = root.allowedValue(value, ["hide", "classic", "hollow", "fill"],
-                                                            "fill");
+        root.sidebarCookieHourHandStyle = root.allowedValue(value, ["hide", "classic", "hollow", "fill"], "fill");
         root.save();
     }
 
     function setSidebarCookieMinuteHandStyle(value) {
-        root.sidebarCookieMinuteHandStyle = root.allowedValue(value, ["hide", "classic", "thin", "medium",
-                                                                      "bold"], "medium");
+        root.sidebarCookieMinuteHandStyle = root.allowedValue(value, ["hide", "classic", "thin", "medium", "bold"], "medium");
         root.save();
     }
 
     function setSidebarCookieSecondHandStyle(value) {
-        root.sidebarCookieSecondHandStyle = root.allowedValue(value, ["hide", "classic", "line", "dot"],
-                                                              "dot");
+        root.sidebarCookieSecondHandStyle = root.allowedValue(value, ["hide", "classic", "line", "dot"], "dot");
         root.save();
     }
 
     function setSidebarCookieDateStyle(value) {
-        root.sidebarCookieDateStyle = root.allowedValue(value, ["hide", "bubble", "border", "rect"],
-                                                        "bubble");
+        root.sidebarCookieDateStyle = root.allowedValue(value, ["hide", "bubble", "border", "rect"], "bubble");
         root.save();
     }
 
@@ -368,21 +437,23 @@ Singleton {
         root.writeSystemColorScheme();
     }
 
-    function toggleDarkMode() {
-        root.setDarkMode(!root.darkMode);
+    function startSystemThemePolling() {
+        root._systemThemePollingRequested = true;
+        root._startSystemThemePollingIfReady();
     }
 
-    // nyxuri theme is the only system-level writer (gsettings, GTK INI,
-    // Kvantum, kitty signal, glow layout, Noctalia IPC). The shell only
-    // delegates to it; when the CLI is absent the internal mode still
-    // switches and the gap is surfaced instead of silently skipped.
-    FileView {
-        id: cliProbe
+    function _startSystemThemePollingIfReady() {
+        if (!root._systemThemePollingRequested || !root.preferencesReady)
+            return;
+        root._systemThemePollingRequested = false;
+        themePollTimer.start();
+        themePoller.running = true;
+    }
 
-        path: Paths.binHome + "/nyxuri"
-        watchChanges: false
-        blockLoading: true
-        printErrors: false
+    onPreferencesReadyChanged: root._startSystemThemePollingIfReady()
+
+    function toggleDarkMode() {
+        root.setDarkMode(!root.darkMode);
     }
 
     function writeSystemColorScheme() {
@@ -392,28 +463,30 @@ Singleton {
         }
         root.systemThemeWriteQueued = false;
         root.systemThemeLastError = "";
-        systemThemeWriter.command = [Paths.binHome + "/nyxuri", "theme", root.requestedDarkMode ? "dark" :
-                                                                                                  "light"];
+        root._systemThemeWriterStarted = false;
+        systemThemeWriter.command = [Paths.binHome + "/nyxuri", "theme", root.requestedDarkMode ? "dark" : "light"];
         systemThemeWriter.running = true;
+        systemThemeWriterSpawnWatch.restart();
     }
 
-    // Publish both documents before scheduling their single durable write.
+    // Publish both documents before scheduling their single durable write in SessionState.
     function setCardLayouts(cards, layout) {
         const nextCards = JSON.parse(JSON.stringify(cards));
         const nextLayout = JSON.parse(JSON.stringify(layout));
         root.systemCards = nextCards;
         root.drawerGridLayout = nextLayout;
-        root.save();
+        SessionState.setCardLayouts(nextCards, nextLayout);
     }
 
     function setSystemCards(cards) {
         try {
-            root.systemCards = JSON.parse(JSON.stringify(cards || {}));
+            const nextCards = JSON.parse(JSON.stringify(cards || {}));
+            root.systemCards = nextCards;
+            SessionState.setCardLayouts(nextCards, undefined);
         } catch (error) {
             console.warn("UiPreferences rejected system card state:", error);
             return;
         }
-        root.save();
     }
 
     function normalizedLocalPath(value) {
@@ -464,177 +537,165 @@ Singleton {
         return true;
     }
 
+    function exportPreferences() {
+        return {
+            language: root.language,
+            weatherTemperatureUnit: root.weatherTemperatureUnit,
+            weatherLocationMode: root.weatherLocationMode,
+            weatherManualLatitude: root.weatherManualLatitude,
+            weatherManualLongitude: root.weatherManualLongitude,
+            weatherManualLocationName: root.weatherManualLocationName,
+            systemTemperatureUnit: root.systemTemperatureUnit,
+            launcherStyle: root.launcherStyle,
+            spotlightSearchEngine: root.spotlightSearchEngine,
+            spotlightAppStyle: root.spotlightAppStyle,
+            spotlightAppOrder: root.spotlightAppOrder,
+            spotlightClipboardStyle: root.spotlightClipboardStyle,
+            clipboardAutoPasteMode: root.clipboardAutoPasteMode,
+            clipboardOrderOnUse: root.clipboardOrderOnUse,
+            systemMonitorGpuId: root.systemMonitorGpuId,
+            systemMonitorDiskDevice: root.systemMonitorDiskDevice,
+            systemMonitorNetworkInterface: root.systemMonitorNetworkInterface,
+            storageCapacityDiskDevice: root.storageCapacityDiskDevice,
+            systemMonitorIntervalMs: root.systemMonitorIntervalMs,
+            useTwelveHourClock: root.useTwelveHourClock,
+            sidebarClockStyle: root.sidebarClockStyle,
+            sidebarCookieSides: root.sidebarCookieSides,
+            sidebarCookieConstantlyRotate: root.sidebarCookieConstantlyRotate,
+            sidebarCookieHourMarks: root.sidebarCookieHourMarks,
+            sidebarCookieTimeIndicators: root.sidebarCookieTimeIndicators,
+            sidebarCookieDialStyle: root.sidebarCookieDialStyle,
+            sidebarCookieHourHandStyle: root.sidebarCookieHourHandStyle,
+            sidebarCookieMinuteHandStyle: root.sidebarCookieMinuteHandStyle,
+            sidebarCookieSecondHandStyle: root.sidebarCookieSecondHandStyle,
+            sidebarCookieDateStyle: root.sidebarCookieDateStyle,
+            recordingVideoDirectory: root.recordingVideoDirectory,
+            recordingGifDirectory: root.recordingGifDirectory,
+            recordingMicrophoneDirectory: root.recordingMicrophoneDirectory,
+            recordingSystemAudioDirectory: root.recordingSystemAudioDirectory
+        };
+    }
+
     function save() {
+        const snapshot = root.exportPreferences();
         if (!root.storeReady) {
             root.savePending = true;
+            root.pendingExport = snapshot;
             return;
         }
         root.savePending = false;
-        prefsFile.setText(JSON.stringify({
-                                             "dndEnabled": root.dndEnabled,
-                                             "language": root.language,
-                                             "weatherTemperatureUnit": root.weatherTemperatureUnit,
-                                             "systemTemperatureUnit": root.systemTemperatureUnit,
-                                             "spotlightSearchEngine": root.spotlightSearchEngine,
-                                             "spotlightAppStyle": root.spotlightAppStyle,
-                                             "spotlightAppOrder": root.spotlightAppOrder,
-                                             "spotlightClipboardStyle": root.spotlightClipboardStyle,
-                                             "systemMonitorGpuId": root.systemMonitorGpuId,
-                                             "systemMonitorDiskDevice": root.systemMonitorDiskDevice,
-                                             "systemMonitorNetworkInterface":
-                                             root.systemMonitorNetworkInterface,
-                                             "storageCapacityDiskDevice": root.storageCapacityDiskDevice,
-                                             "systemMonitorIntervalMs": root.systemMonitorIntervalMs,
-                                             "controlPlaneResourceSampling": root.controlPlaneResourceSampling,
-                                             "useTwelveHourClock": root.useTwelveHourClock,
-                                             "sidebarClockStyle": root.sidebarClockStyle,
-                                             "sidebarCookieSides": root.sidebarCookieSides,
-                                             "sidebarCookieConstantlyRotate":
-                                             root.sidebarCookieConstantlyRotate,
-                                             "sidebarCookieHourMarks": root.sidebarCookieHourMarks,
-                                             "sidebarCookieTimeIndicators": root.sidebarCookieTimeIndicators,
-                                             "sidebarCookieDialStyle": root.sidebarCookieDialStyle,
-                                             "sidebarCookieHourHandStyle": root.sidebarCookieHourHandStyle,
-                                             "sidebarCookieMinuteHandStyle": root.sidebarCookieMinuteHandStyle,
-                                             "sidebarCookieSecondHandStyle": root.sidebarCookieSecondHandStyle,
-                                             "sidebarCookieDateStyle": root.sidebarCookieDateStyle,
-                                             "drawerGridLayout": root.drawerGridLayout,
-                                             "systemCards": root.systemCards,
-                                             "recordingVideoDirectory": root.recordingVideoDirectory,
-                                             "recordingGifDirectory": root.recordingGifDirectory,
-                                             "recordingMicrophoneDirectory": root.recordingMicrophoneDirectory,
-                                             "recordingSystemAudioDirectory":
-                                             root.recordingSystemAudioDirectory
-                                         }, null, 2));
+        root.pendingExport = null;
+        ConfigService.updateSection("preferences", snapshot);
     }
 
-    Process {
-        id: ensureStoreDir
-
-        command: ["mkdir", "-p", root.configDir]
-        running: true
-        onExited: {
-            root.storeReady = true;
-            prefsFile.reload();
-            if (root.savePending)
-                root.save();
+    function mergeDirty(target, baseline, pending) {
+        const merged = Object.assign({}, target && typeof target === "object" ? target : {});
+        const base = baseline && typeof baseline === "object" ? baseline : {};
+        for (const key in pending) {
+            if (JSON.stringify(pending[key]) !== JSON.stringify(base[key]))
+                merged[key] = pending[key];
         }
+        return merged;
     }
 
-    FileView {
-        id: prefsFile
+    function loadFromObject(parsed) {
+        if (!parsed || typeof parsed !== "object")
+            return;
 
-        path: root.filePath
-        watchChanges: true
-        blockLoading: true
-        blockWrites: true
-        atomicWrites: true
-        onFileChanged: preferencesReloadDebounce.restart()
-        onLoaded: {
-            try {
-                const parsed = JSON.parse(prefsFile.text().trim() || "{}");
-                if (typeof parsed.dndEnabled === "boolean")
-                    root.dndEnabled = parsed.dndEnabled;
+        root.language = root.normalizedLanguage(parsed.language || root.systemLanguage);
+        root.weatherTemperatureUnit = root.normalizedTemperatureUnit(parsed.weatherTemperatureUnit);
+        const parsedMode = root.normalizedWeatherLocationMode(parsed.weatherLocationMode);
+        const parsedLat = Number(parsed.weatherManualLatitude);
+        const parsedLon = Number(parsed.weatherManualLongitude);
+        if (parsedMode === "manual" && isFinite(parsedLat) && isFinite(parsedLon) && parsedLat >= -90 && parsedLat <= 90 && parsedLon >= -180 && parsedLon <= 180) {
+            root.weatherLocationMode = "manual";
+            root.weatherManualLatitude = parsedLat;
+            root.weatherManualLongitude = parsedLon;
+            root.weatherManualLocationName = String(parsed.weatherManualLocationName || "").trim();
+        } else {
+            root.weatherLocationMode = "auto";
+            root.weatherManualLatitude = 0.0;
+            root.weatherManualLongitude = 0.0;
+            root.weatherManualLocationName = "";
+        }
+        root.systemTemperatureUnit = root.normalizedTemperatureUnit(parsed.systemTemperatureUnit);
+        root.spotlightClipboardStyle = root.allowedValue(parsed.spotlightClipboardStyle, ["notes", "details", "default"], "notes");
+        root.clipboardAutoPasteMode = root.allowedValue(parsed.clipboardAutoPasteMode, ["auto", "ctrl_v", "ctrl_shift_v", "shift_insert"], "auto");
+        root.clipboardOrderOnUse = root.allowedValue(parsed.clipboardOrderOnUse, ["keep", "promote"], "keep");
+        root.launcherStyle = root.allowedValue(parsed.launcherStyle, ["spotlight", "edge"], "spotlight");
+        root.spotlightSearchEngine = SpotlightSearch.normalizedEngine(parsed.spotlightSearchEngine);
+        root.spotlightAppOrder = AppOrder.normalizedOrder(parsed.spotlightAppOrder);
+        root.spotlightAppStyle = root.allowedValue(parsed.spotlightAppStyle, ["list", "grid"], "list");
+        root.systemMonitorGpuId = root.normalizedSystemMonitorGpuId(parsed.systemMonitorGpuId);
+        root.systemMonitorDiskDevice = root.normalizedDiskDevice(parsed.systemMonitorDiskDevice, "");
+        root.systemMonitorNetworkInterface = String(parsed.systemMonitorNetworkInterface || "").trim();
+        root.storageCapacityDiskDevice = root.normalizedDiskDevice(parsed.storageCapacityDiskDevice, "follow-io");
+        const monitorInterval = root.normalizedSystemMonitorIntervalMs(parsed.systemMonitorIntervalMs === undefined ? 2000 : parsed.systemMonitorIntervalMs);
+        root.systemMonitorIntervalMs = monitorInterval < 0 ? 2000 : monitorInterval;
+        root.useTwelveHourClock = typeof parsed.useTwelveHourClock === "boolean" ? parsed.useTwelveHourClock : true;
+        root.sidebarClockStyle = root.allowedValue(parsed.sidebarClockStyle, ["digital", "cookie"], "digital");
+        root.sidebarCookieSides = Math.max(0, Math.min(40, Math.round(Number(parsed.sidebarCookieSides === undefined ? 14 : parsed.sidebarCookieSides) || 0)));
+        root.sidebarCookieConstantlyRotate = parsed.sidebarCookieConstantlyRotate === undefined ? true : !!parsed.sidebarCookieConstantlyRotate;
+        root.sidebarCookieHourMarks = !!parsed.sidebarCookieHourMarks;
+        root.sidebarCookieTimeIndicators = parsed.sidebarCookieTimeIndicators === undefined ? true : !!parsed.sidebarCookieTimeIndicators;
+        root.sidebarCookieDialStyle = root.allowedValue(parsed.sidebarCookieDialStyle, ["none", "dots", "full", "numbers"], "full");
+        root.sidebarCookieHourHandStyle = root.allowedValue(parsed.sidebarCookieHourHandStyle, ["hide", "classic", "hollow", "fill"], "fill");
+        root.sidebarCookieMinuteHandStyle = root.allowedValue(parsed.sidebarCookieMinuteHandStyle, ["hide", "classic", "thin", "medium", "bold"], "medium");
+        root.sidebarCookieSecondHandStyle = root.allowedValue(parsed.sidebarCookieSecondHandStyle, ["hide", "classic", "line", "dot"], "dot");
+        root.sidebarCookieDateStyle = root.allowedValue(parsed.sidebarCookieDateStyle, ["hide", "bubble", "border", "rect"], "bubble");
+        if (root.sidebarCookieDialStyle !== "dots" && root.sidebarCookieDialStyle !== "full")
+            root.sidebarCookieHourMarks = false;
 
-                root.language = root.normalizedLanguage(parsed.language || root.systemLanguage);
-                root.weatherTemperatureUnit = root.normalizedTemperatureUnit(parsed.weatherTemperatureUnit);
-                root.systemTemperatureUnit = root.normalizedTemperatureUnit(parsed.systemTemperatureUnit);
-                root.spotlightClipboardStyle = root.allowedValue(parsed.spotlightClipboardStyle, ["default",
-                                                                                                  "details"],
-                                                                 "default");
-                root.spotlightSearchEngine = SpotlightSearch.normalizedEngine(parsed.spotlightSearchEngine);
-                root.spotlightAppOrder = AppOrder.normalizedOrder(parsed.spotlightAppOrder);
-                root.spotlightAppStyle = root.allowedValue(parsed.spotlightAppStyle, ["list", "grid"],
-                                                           "list");
-                root.systemMonitorGpuId = root.normalizedSystemMonitorGpuId(parsed.systemMonitorGpuId);
-                root.systemMonitorDiskDevice = root.normalizedDiskDevice(parsed.systemMonitorDiskDevice, "");
-                root.systemMonitorNetworkInterface = String(parsed.systemMonitorNetworkInterface || "").trim(
-                            );
-                root.storageCapacityDiskDevice = root.normalizedDiskDevice(parsed.storageCapacityDiskDevice,
-                                                                           "follow-io");
-                const monitorInterval = root.normalizedSystemMonitorIntervalMs(parsed.systemMonitorIntervalMs
-                                                                               === undefined ? 2000 :
-                                                                                               parsed.systemMonitorIntervalMs);
-                root.systemMonitorIntervalMs = monitorInterval < 0 ? 2000 : monitorInterval;
-                root.controlPlaneResourceSampling = parsed.controlPlaneResourceSampling === true;
-                root.useTwelveHourClock = typeof parsed.useTwelveHourClock === "boolean"
-                        ? parsed.useTwelveHourClock : true;
-                root.sidebarClockStyle = root.allowedValue(parsed.sidebarClockStyle, ["digital", "cookie"],
-                                                           "digital");
-                root.sidebarCookieSides = Math.max(0, Math.min(40, Math.round(Number(
-                                                                                  parsed.sidebarCookieSides
-                                                                                  === undefined ? 14 :
-                                                                                                  parsed.sidebarCookieSides)
-                                                                              || 0)));
-                root.sidebarCookieConstantlyRotate = !!parsed.sidebarCookieConstantlyRotate;
-                root.sidebarCookieHourMarks = !!parsed.sidebarCookieHourMarks;
-                root.sidebarCookieTimeIndicators = parsed.sidebarCookieTimeIndicators === undefined ? true : !
-                                                                                                      !parsed.sidebarCookieTimeIndicators;
-                root.sidebarCookieDialStyle = root.allowedValue(parsed.sidebarCookieDialStyle, ["none", "dots",
-                                                                                                "full", "numbers"],
-                                                                "full");
-                root.sidebarCookieHourHandStyle = root.allowedValue(parsed.sidebarCookieHourHandStyle, ["hide",
-                                                                                                        "classic",
-                                                                                                        "hollow", "fill"],
-                                                                    "fill");
-                root.sidebarCookieMinuteHandStyle = root.allowedValue(parsed.sidebarCookieMinuteHandStyle,
-                                                                      ["hide", "classic", "thin", "medium",
-                                                                       "bold"], "medium");
-                root.sidebarCookieSecondHandStyle = root.allowedValue(parsed.sidebarCookieSecondHandStyle,
-                                                                      ["hide", "classic", "line", "dot"],
-                                                                      "dot");
-                root.sidebarCookieDateStyle = root.allowedValue(parsed.sidebarCookieDateStyle, ["hide",
-                                                                                                "bubble", "border",
-                                                                                                "rect"], "bubble");
-                if (root.sidebarCookieDialStyle !== "dots" && root.sidebarCookieDialStyle !== "full")
-                    root.sidebarCookieHourMarks = false;
+        if (root.sidebarCookieDialStyle === "numbers")
+            root.sidebarCookieTimeIndicators = false;
 
-                if (root.sidebarCookieDialStyle === "numbers")
-                    root.sidebarCookieTimeIndicators = false;
+        root.recordingVideoDirectory = root.normalizedRecordingDirectory(parsed.recordingVideoDirectory, root.defaultRecordingVideoDirectory);
+        root.recordingGifDirectory = root.normalizedRecordingDirectory(parsed.recordingGifDirectory, root.defaultRecordingGifDirectory);
+        root.recordingMicrophoneDirectory = root.normalizedRecordingDirectory(parsed.recordingMicrophoneDirectory, root.defaultRecordingMicrophoneDirectory);
+        root.recordingSystemAudioDirectory = root.normalizedRecordingDirectory(parsed.recordingSystemAudioDirectory, root.defaultRecordingSystemAudioDirectory);
+    }
 
-                if (parsed.drawerGridLayout && typeof parsed.drawerGridLayout === "object")
-                    root.drawerGridLayout = parsed.drawerGridLayout;
-
-                if (parsed.systemCards && typeof parsed.systemCards === "object" && !Array.isArray(
-                            parsed.systemCards))
-                    root.systemCards = parsed.systemCards;
-
-                root.recordingVideoDirectory = root.normalizedRecordingDirectory(
-                            parsed.recordingVideoDirectory, root.defaultRecordingVideoDirectory);
-                root.recordingGifDirectory = root.normalizedRecordingDirectory(parsed.recordingGifDirectory,
-                                                                               root.defaultRecordingGifDirectory);
-                root.recordingMicrophoneDirectory = root.normalizedRecordingDirectory(
-                            parsed.recordingMicrophoneDirectory, root.defaultRecordingMicrophoneDirectory);
-                root.recordingSystemAudioDirectory = root.normalizedRecordingDirectory(
-                            parsed.recordingSystemAudioDirectory, root.defaultRecordingSystemAudioDirectory);
-            } catch (error) {
-                console.warn("UiPreferences failed to load:", error);
-            }
+    function loadFromConfigStore() {
+        const prefData = ConfigService.getSection("preferences", null);
+        const loaded = prefData && typeof prefData === "object" ? prefData : {};
+        if (root.pendingExport) {
+            const pending = root.pendingExport;
+            const baseline = root.baselineExport;
+            root.pendingExport = null;
+            root.baselineExport = null;
+            root.savePending = false;
+            root.loadFromObject(root.mergeDirty(loaded, baseline, pending));
             root.preferencesReady = true;
+            root.save();
+            return;
         }
-        onLoadFailed: error => {
-            root.preferencesReady = true;
-            if (error === FileViewError.FileNotFound)
-                root.save();
-            else
-                console.warn("UiPreferences could not be read; leaving the existing file untouched:", error);
-        }
-        onSaveFailed: error => console.warn("UiPreferences could not be saved:", error)
+        root.loadFromObject(loaded);
+        root.preferencesReady = true;
     }
 
-    Timer {
-        id: preferencesReloadDebounce
+    Connections {
+        target: ConfigService
+        function onConfigLoaded() {
+            root.loadFromConfigStore();
+        }
+        function onSectionChanged(path, data) {
+            if (path === "preferences")
+                root.loadFromConfigStore();
+        }
+    }
 
-        interval: 100
-        repeat: false
-        onTriggered: prefsFile.reload()
+    Component.onCompleted: {
+        root.baselineExport = root.exportPreferences();
+        root.startSystemThemePolling();
+        if (ConfigService.storeReady)
+            root.loadFromConfigStore();
     }
 
     Process {
         id: themePoller
 
         command: ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"]
-        running: true
+        running: false
 
         stdout: StdioCollector {
             onStreamFinished: {
@@ -655,21 +716,36 @@ Singleton {
                         }
                     }
                 }
-                if (prefersDark !== root.requestedDarkMode && (systemThemeWriter.running || root.systemThemeLastError !== ""))
-                    return;
+                if (prefersDark !== root.requestedDarkMode) {
+                    if (systemThemeWriter.running)
+                        return;
+                    root.systemThemeLastError = "";
+                }
                 root.darkMode = prefersDark;
                 root.systemThemeModeObserved(prefersDark ? "dark" : "light");
             }
+        }
+        onExited: exitCode => {
+            if (exitCode === 0)
+                return;
+            root.systemThemeLastError = I18n.tr("Unable to sync the system color scheme");
         }
     }
 
     Process {
         id: systemThemeWriter
 
+        // The spawning shell already applied the mode in-process; the CLI
+        // must not IPC back into us (a guaranteed same-value no-op).
+        environment: ({
+                "NYXURI_THEME_SOURCE": "shell"
+            })
+
+        onStarted: root._systemThemeWriterStarted = true
         onExited: exitCode => {
+            systemThemeWriterSpawnWatch.stop();
             if (exitCode !== 0) {
-                root.systemThemeLastError = systemThemeWriteError.text.trim() || I18n.tr(
-                            "Unable to sync the system color scheme");
+                root.systemThemeLastError = systemThemeWriteError.text.trim() || I18n.tr("Unable to sync the system color scheme");
                 console.warn("UiPreferences failed to set system color scheme:", root.systemThemeLastError);
             }
             if (root.systemThemeWriteQueued) {
@@ -685,9 +761,25 @@ Singleton {
     }
 
     Timer {
+        id: systemThemeWriterSpawnWatch
+
+        interval: 1500
+        repeat: false
+        onTriggered: {
+            if (root._systemThemeWriterStarted)
+                return;
+            systemThemeWriter.running = false;
+            root.systemThemeWriteQueued = false;
+            root.systemThemeLastError = I18n.tr("Unable to sync the system color scheme");
+            console.warn("UiPreferences system color scheme writer could not start");
+            themeDebounce.restart();
+        }
+    }
+
+    Timer {
         id: themePollTimer
         interval: 60000
-        running: true
+        running: false
         repeat: true
         onTriggered: {
             if (!systemThemeWriter.running && !root.systemThemeWriteQueued)
@@ -705,11 +797,8 @@ Singleton {
     }
 
     Component.onDestruction: {
-        preferencesReloadDebounce.stop();
         themePollTimer.stop();
         themeDebounce.stop();
-        if (ensureStoreDir)
-            ensureStoreDir.running = false;
         if (systemThemeWriter)
             systemThemeWriter.running = false;
         if (themePoller)

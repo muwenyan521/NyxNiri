@@ -7,6 +7,7 @@ import qs.services
 import qs.ui
 import qs.commons.i18n
 import qs.ui
+import qs.ui.preferences
 
 // Gamma control page (M3 rebuild): the whole form moves onto the M1 atoms —
 // gamma/contrast/dimming/temperature sliders, night mode and IP-location
@@ -23,13 +24,15 @@ NexusPageBase {
 
     readonly property Item searchLeaf: root.flickable
 
+    Component.onCompleted: DisplayColor.setConsumer("gamma-control-page", true)
+    Component.onDestruction: DisplayColor.setConsumer("gamma-control-page", false)
+
     readonly property var preferences: DisplayColor.preferences
     readonly property var timePattern: /^([01][0-9]|2[0-3]):[0-5][0-9]$/
 
-                                       function timeText(minutes) {
-                                           return Math.floor(minutes / 60).toString().padStart(2, "0") + ":" + (
-                                                       minutes % 60).toString().padStart(2, "0");
-                                       }
+    function timeText(minutes) {
+        return Math.floor(minutes / 60).toString().padStart(2, "0") + ":" + (minutes % 60).toString().padStart(2, "0");
+    }
 
     function setTime(key, text) {
         const parts = text.split(":").map(Number);
@@ -186,8 +189,7 @@ NexusPageBase {
             label: I18n.tr("Latitude")
             value: root.preferences.latitude === null ? "" : String(root.preferences.latitude)
             fieldWidth: 140
-            validate: text => text.trim() === "" || (!isNaN(Number(text)) && Number(text) >= -90 && Number(
-                                                         text) <= 90)
+            validate: text => text.trim() === "" || (!isNaN(Number(text)) && Number(text) >= -90 && Number(text) <= 90)
             onEditingFinished: value => {
                 if (latitudeInput.valid)
                     DisplayColor.setPreference("latitude", value.trim() === "" ? null : Number(value));
@@ -201,8 +203,7 @@ NexusPageBase {
             label: I18n.tr("Longitude")
             value: root.preferences.longitude === null ? "" : String(root.preferences.longitude)
             fieldWidth: 140
-            validate: text => text.trim() === "" || (!isNaN(Number(text)) && Number(text) >= -180 && Number(
-                                                         text) <= 180)
+            validate: text => text.trim() === "" || (!isNaN(Number(text)) && Number(text) >= -180 && Number(text) <= 180)
             onEditingFinished: value => {
                 if (longitudeInput.valid)
                     DisplayColor.setPreference("longitude", value.trim() === "" ? null : Number(value));
@@ -217,8 +218,7 @@ NexusPageBase {
         }
 
         PreferenceAction {
-            visible: root.preferences.nightEnabled && root.preferences.mode === "location"
-                     && root.preferences.useIP
+            visible: root.preferences.nightEnabled && root.preferences.mode === "location" && root.preferences.useIP
             icon: "refresh"
             text: I18n.tr("Refresh location")
             trailingIcon: ""
@@ -296,16 +296,13 @@ NexusPageBase {
         PreferenceInfo {
             last: true
             visible: DisplayColor.schedule.next > 0
-            label: DisplayColor.schedule.transitioning ? I18n.tr("Transition ends") : I18n.tr(
-                                                             "Next transition")
+            label: DisplayColor.schedule.transitioning ? I18n.tr("Transition ends") : I18n.tr("Next transition")
             value: Qt.formatDateTime(new Date(DisplayColor.schedule.next), "ddd hh:mm")
         }
 
         InlineStatusBanner {
             Layout.fillWidth: true
-            readonly property var failedOutputs: DisplayColor.outputs.filter(o => o.state === "failed"
-                                                                                  || o.state
-                                                                                  === "unavailable")
+            readonly property var failedOutputs: DisplayColor.outputs.filter(o => o.state === "failed" || o.state === "unavailable")
             visible: DisplayColor.available && failedOutputs.length > 0
             tone: "error"
             message: I18n.tr("Gamma control unavailable: %1").arg(failedOutputs.map(o => o.name).join(", "))

@@ -10,6 +10,11 @@ SOURCE_FILE="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || realpath "${BASH_S
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${SOURCE_FILE}")" && pwd)
 SHELL_DIR="${SCRIPT_DIR}"
 
+ACTION_TOOLS_LIB="${NYXURI_ACTION_TOOLS_LIB:-${SHELL_DIR}/../nyxuri/scripts/action-tools.sh}"
+if [ ! -r "${ACTION_TOOLS_LIB}" ] && [ -r /usr/share/nyxuri/nyxuri/scripts/action-tools.sh ]; then
+    ACTION_TOOLS_LIB=/usr/share/nyxuri/nyxuri/scripts/action-tools.sh
+fi
+
 # Named-module shim home: M3Shapes (the pure-QML stand-in for the retired
 # external shapes plugin) lives next to the vendored shape math it will
 # eventually absorb. The engine looks for <import-path>/<Module>/qmldir here.
@@ -22,14 +27,104 @@ fi
 # The Quickshell QML disk cache lives in a nyxuri-shell-private cache
 # namespace: 0.3.2 serves stale compilation units after source edits, and
 # multiple quickshell instances share (and stomp) the default cache dir.
-# It is cleared on every launch — a cold compile with the unit warm-up
-# imports is verified clean, and freshness beats cold-start milliseconds.
+# It lives in a fingerprint subdirectory (normalized source-content hash + qs
+# identity) selected through QML_DISK_CACHE_PATH on the launch paths only: any
+# source edit changes the fingerprint, so stale units are never served, and
+# only superseded fingerprint directories are pruned.
 # Do NOT set QML_DISABLE_DISK_CACHE instead: without the cache write, every
 # Loader load re-hits the 0.3.2 qs-import defect and units die at cold
 # compile.
 export NYXURI_ORIGINAL_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 export XDG_CACHE_HOME="${NYXURI_ORIGINAL_CACHE_HOME}/nyxuri-shell"
-rm -rf "${XDG_CACHE_HOME}/quickshell/qmlcache"
+rm -f "${SHELL_DIR}/.qmlls.ini"
+
+qml_cache_fingerprint() {
+    local qs_bin qs_content qs_stat tree plugins_dir plugins_tree qs_id
+    qs_bin="$(command -v qs)" || return 1
+    qs_bin="$(readlink -f -- "${qs_bin}")" || return 1
+    qs_content="$(sha256sum -- "${qs_bin}")" || return 1
+    qs_stat="$(stat -L -c '%s:%i:%Y:%Z' -- "${qs_bin}")" || return 1
+    tree="$(cd -- "${SHELL_DIR}" && find . -path './references' -prune -o -type f \( -name '*.qml' -o -name '*.js' -o -name qmldir -o -name manifest.toml \) -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum --zero | sha256sum)" || return 1
+    plugins_dir="${XDG_DATA_HOME:-$HOME/.local/share}/nyxuri/plugins"
+    plugins_tree="empty"
+    if [ -d "${plugins_dir}" ]; then
+        plugins_tree="$(cd -- "${plugins_dir}" && find . -type f \( -name '*.qml' -o -name '*.js' -o -name qmldir -o -name manifest.toml \) -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum --zero | sha256sum)" || return 1
+        plugins_tree="${plugins_tree%% *}"
+        [ "${plugins_tree}" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" ] && plugins_tree="empty"
+    fi
+    qs_id="$(printf '%s\n%s\n%s\n%s' "${SHELL_DIR}" "${qs_bin}" "${qs_stat}" "${qs_content%% *}" | sha256sum)" || return 1
+    printf '%s|%s|%s' "${qs_id%% *}" "${tree%% *}" "${plugins_tree}" | sha256sum | cut -c1-16
+}
+
+prepare_qml_cache() {
+    local root="${XDG_CACHE_HOME}/quickshell/qmlcache" fp
+    if fp="$(qml_cache_fingerprint)" && [ -n "${fp}" ]; then
+        mkdir -p -- "${root}/${fp}"
+        find "${root}" -mindepth 1 -maxdepth 1 ! -name "${fp}" -exec rm -rf -- {} + 2>/dev/null || true
+        export QML_DISK_CACHE_PATH="${root}/${fp}"
+    else
+        rm -rf -- "${root}"
+    fi
+}
+
+prepare_qt_font_env() {
+    # Match iNiR's Wayland buffer policy: let the compositor report native DPI
+    # and round fractional scales cleanly instead of resampling the buffer.
+    export QT_SCALE_FACTOR=1
+    export QT_SCALE_FACTOR_ROUNDING_POLICY=RoundPreferFloor
+    unset QT_WAYLAND_FORCE_DPI QT_FONT_DPI QT_AUTO_SCREEN_SCALE_FACTOR QT_SCREEN_SCALE_FACTORS 2>/dev/null || true
+
+    # By default, inherit the user's native fontconfig (e.g. rgba=rgb, lcddefault,
+    # hintslight) so text matches native desktop apps on 1x LCD displays.
+    # Opt in via NYXURI_FONT_GRAYSCALE=1 if you use heavy surface transparency
+    # and want grayscale AA (rgba=none) scoped to quickshell only.
+    if [ "${NYXURI_FONT_GRAYSCALE:-0}" = "1" ] && [ -z "${FONTCONFIG_FILE:-}" ] && [ -r /etc/fonts/fonts.conf ]; then
+        local fc_dir fc_file fc_tmp
+        fc_dir="${XDG_RUNTIME_DIR:-/tmp}/nyxuri-shell"
+        fc_file="${fc_dir}/fonts.conf"
+        if mkdir -p -- "${fc_dir}" 2>/dev/null; then
+            fc_tmp="${fc_file}.tmp.$$"
+            cat > "${fc_tmp}" <<'EOF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <match target="font">
+    <test target="pattern" name="prgname"><string>quickshell</string></test>
+    <edit name="rgba" mode="assign"><const>none</const></edit>
+  </match>
+  <match target="font">
+    <test target="pattern" name="prgname"><string>.quickshell-wrapped</string></test>
+    <edit name="rgba" mode="assign"><const>none</const></edit>
+  </match>
+</fontconfig>
+EOF
+            mv -f -- "${fc_tmp}" "${fc_file}"
+            export FONTCONFIG_FILE="${fc_file}"
+        fi
+    fi
+}
+
+prepare_timezone_env() {
+    [ "${TZ+x}" = "x" ] && return 0
+    local target zone=""
+    target="$(readlink -f /etc/localtime 2>/dev/null || true)"
+    case "$target" in
+        */zoneinfo/*)
+            zone="${target#*/zoneinfo/}"
+            ;;
+    esac
+    if [ -z "$zone" ] && [ -r /etc/timezone ]; then
+        zone="$(head -n 1 /etc/timezone 2>/dev/null | tr -d '[:space:]')"
+    fi
+    case "$zone" in
+        ""|*..*|*[!A-Za-z0-9_+./-]*)
+            return 0
+            ;;
+    esac
+    [ -f "/usr/share/zoneinfo/${zone}" ] || return 0
+    export TZ="$zone"
+}
 
 # The generated palette has to be written where the shell reads it. The two sides
 # defaulted to different places: scripts/lib/nyxuri-paths.sh resolves to
@@ -39,6 +134,10 @@ rm -rf "${XDG_CACHE_HOME}/quickshell/qmlcache"
 # to the same directory here, which is also the only place the deployer would set.
 GENERATED_HOME_DEFAULT="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/user/generated"
 export NYXURI_SHELL_GENERATED_HOME="${NYXURI_SHELL_GENERATED_HOME:-$GENERATED_HOME_DEFAULT}"
+
+if [ "${GALLIUM_DRIVER:-}" = "virpipe" ] && [ -z "${QSG_RENDER_LOOP:-}" ]; then
+    export QSG_RENDER_LOOP=basic
+fi
 
 ACTION=""
 IPC_CALL=""
@@ -77,7 +176,7 @@ while [ $# -gt 0 ]; do
             shift 1
             ;;
         -h|--help)
-            echo "Usage: nyxuri-shell [--action <launcher|session|settings|clipboard|lock|wallpaper-random|wallpaper-picker|radial-launcher|translate>|--ipc <target> <method> [args...]|--check-ready|--stage|--status|--stop]"
+            echo "Usage: nyxuri-shell [--action <launcher|session|settings|clipboard|lock|wallpaper-random|wallpaper-picker|radial-launcher|translate|super-down|super-up|restart>|--ipc <target> <method> [args...]|--check-ready|--stage|--status|--stop]"
             exit 0
             ;;
         *)
@@ -86,83 +185,176 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+run_action_tool() {
+    local action="${1:-}"
+    shift || true
+    if ! declare -F action_tools_run >/dev/null 2>&1 && [ -r "${ACTION_TOOLS_LIB}" ]; then
+        . "${ACTION_TOOLS_LIB}"
+    fi
+    if declare -F action_tools_run >/dev/null 2>&1; then
+        action_tools_run "${action}" "$@"
+        return $?
+    fi
+    if command -v nyxuri >/dev/null 2>&1; then
+        exec nyxuri tool --exec "${action}" "$@"
+    fi
+    printf 'Action tool resolver unavailable.\n' >&2
+    return 1
+}
+
+direct_ipc() {
+    [ "$#" -ge 2 ] || return 12
+    if [ "${NYXURI_QSIPC_DISABLE:-0}" = "1" ]; then
+        return 12
+    fi
+    local arg
+    for arg in "$@"; do
+        case "$arg" in
+            -*) return 12 ;;
+        esac
+    done
+    local helper="" candidate
+    for candidate in "${NYXURI_QSIPC_HELPER:-}" "${SHELL_DIR}/../nyxuri/host/qsipc.py" /usr/share/nyxuri/nyxuri/host/qsipc.py; do
+        if [ -n "${candidate}" ] && [ -f "${candidate}" ] && [ -r "${candidate}" ]; then
+            helper="${candidate}"
+            break
+        fi
+    done
+    [ -n "${helper}" ] || return 12
+    command -v python3 >/dev/null 2>&1 || return 12
+    python3 -S "${helper}" --shell-dir "${SHELL_DIR}" -- "$@"
+}
+
+ipc_call() {
+    local rc=0
+    direct_ipc "$@" || rc=$?
+    case "$rc" in
+        0) exit 0 ;;
+        10|11|12) exec qs -p "${SHELL_DIR}" ipc call "$@" ;;
+        *) exit "$rc" ;;
+    esac
+}
+
 if [ -n "$IPC_CALL" ]; then
     # Generic unit-IPC passthrough for compositor bindings: binds reference
     # this PATH-stable gateway instead of a quickshell config name.
-    exec qs -p "${SHELL_DIR}" ipc call "$@"
+    ipc_call "$@"
 fi
 
 if [ -n "$ACTION" ]; then
     case "$ACTION" in
         launcher)
-            exec qs -p "${SHELL_DIR}" ipc call spotlight toggle
+            ipc_call spotlight toggle
             ;;
         session)
-            exec qs -p "${SHELL_DIR}" ipc call power-menu toggle
+            ipc_call power-menu toggle
             ;;
         settings)
-            exec qs -p "${SHELL_DIR}" ipc call control-center toggle ""
+            ipc_call control-center toggle ""
             ;;
         clipboard)
-            exec qs -p "${SHELL_DIR}" ipc call spotlight openMode clipboard
+            ipc_call clipboard toggle
             ;;
         lock)
-            if ! qs -p "${SHELL_DIR}" ipc call lock open 2>/dev/null; then
-                qs -p "${SHELL_DIR}" --no-duplicate >/dev/null 2>&1 &
-                for _ in $(seq 1 30); do
-                    sleep 0.1
+            rc=0
+            NYXURI_IPC_TIMEOUT=2 direct_ipc lock open 2>/dev/null || rc=$?
+            if [ "$rc" -eq 0 ]; then
+                exit 0
+            fi
+            if [ "$rc" -eq 10 ] || [ "$rc" -eq 11 ] || [ "$rc" -eq 12 ]; then
+                if qs -p "${SHELL_DIR}" ipc call lock open 2>/dev/null; then
+                    exit 0
+                fi
+            fi
+            prepare_qml_cache
+            prepare_qt_font_env
+            prepare_timezone_env
+            qs -p "${SHELL_DIR}" --no-duplicate >/dev/null 2>&1 &
+            poll=0
+            while [ "$poll" -lt 30 ]; do
+                poll=$((poll + 1))
+                sleep 0.1
+                rc=0
+                NYXURI_IPC_TIMEOUT=2 direct_ipc lock open 2>/dev/null || rc=$?
+                if [ "$rc" -eq 0 ]; then
+                    exit 0
+                fi
+                if [ "$rc" -eq 11 ] || [ "$rc" -eq 12 ]; then
                     if qs -p "${SHELL_DIR}" ipc call lock open 2>/dev/null; then
                         exit 0
                     fi
-                done
-                exit 1
-            fi
-            exit 0
+                fi
+            done
+            exit 1
             ;;
         wallpaper-random)
-            exec qs -p "${SHELL_DIR}" ipc call wallpaper random
+            ipc_call wallpaper random
             ;;
         wallpaper-picker)
-            exec qs -p "${SHELL_DIR}" ipc call control-center toggle "wallpaper"
+            ipc_call control-center toggle "wallpaper"
             ;;
         radial-launcher)
-            tools_dir="${HOME}/.config/noctalia/tools"
-            if [ -x "$tools_dir/orbit-launcher.py" ]; then
-                exec "$tools_dir/orbit-launcher.py"
-            fi
-            if [ -f "$tools_dir/orbit-launcher.py" ]; then
-                exec python3 "$tools_dir/orbit-launcher.py"
+            run_action_tool "launcher"
+            ;;
+        translate)
+            run_action_tool "translate"
+            ;;
+        super-down)
+            rc=0
+            NYXURI_IPC_TIMEOUT=2 direct_ipc super-key down >/dev/null 2>&1 || rc=$?
+            if [ "$rc" -eq 10 ] || [ "$rc" -eq 11 ] || [ "$rc" -eq 12 ]; then
+                qs -p "${SHELL_DIR}" ipc call super-key down >/dev/null 2>&1 || true
             fi
             exit 0
             ;;
-        translate)
-            tools_dir="${HOME}/.config/noctalia/tools"
-            if [ -x "$tools_dir/orbit-translate.py" ]; then
-                exec "$tools_dir/orbit-translate.py"
-            fi
-            if [ -f "$tools_dir/orbit-translate.py" ]; then
-                exec python3 "$tools_dir/orbit-translate.py"
+        super-up)
+            rc=0
+            NYXURI_IPC_TIMEOUT=2 direct_ipc super-key up >/dev/null 2>&1 || rc=$?
+            if [ "$rc" -eq 10 ] || [ "$rc" -eq 11 ] || [ "$rc" -eq 12 ]; then
+                qs -p "${SHELL_DIR}" ipc call super-key up >/dev/null 2>&1 || true
             fi
             exit 0
             ;;
         stage)
-            exec qs -p "${SHELL_DIR}" ipc call shell stage
+            ipc_call shell stage
             ;;
         status)
-            exec qs -p "${SHELL_DIR}" ipc call shell status
+            ipc_call shell status
             ;;
         check-ready)
-            if res=$(qs -p "${SHELL_DIR}" ipc call shell isReady 2>/dev/null); then
-                if [ "${res}" = "true" ]; then
+            res=""
+            rc=0
+            res=$(NYXURI_IPC_TIMEOUT=2 direct_ipc shell isReady 2>/dev/null) || rc=$?
+            if [ "$rc" -eq 0 ]; then
+                if [ "$(printf '%s\n' "${res}" | tail -n1)" = "true" ]; then
                     exit 0
                 fi
                 exit 1
             fi
-            if qs -p "${SHELL_DIR}" ipc show >/dev/null 2>&1; then
-                exit 0
-            else
+            if [ "$rc" -eq 11 ] || [ "$rc" -eq 12 ]; then
+                if res=$(qs -p "${SHELL_DIR}" ipc call shell isReady 2>/dev/null); then
+                    if [ "$(printf '%s\n' "${res}" | tail -n1)" = "true" ]; then
+                        exit 0
+                    fi
+                    exit 1
+                fi
+                if qs -p "${SHELL_DIR}" ipc show >/dev/null 2>&1; then
+                    exit 0
+                else
+                    exit 1
+                fi
+            fi
+            exit 1
+            ;;
+        restart)
+            # Hard restart of whichever shell is running. The lock gate, field
+            # sweep and readiness probe live in the CLI state machine; this
+            # wrapper only supplies the PATH-stable entry a keybind can spawn.
+            if ! command -v nyxuri >/dev/null 2>&1; then
+                echo "nyxuri CLI not found in PATH; cannot restart the shell." >&2
                 exit 1
             fi
+            exec nyxuri shell restart
             ;;
         stop)
             exec qs kill -p "${SHELL_DIR}" >/dev/null 2>&1 || true
@@ -175,4 +367,7 @@ if [ -n "$ACTION" ]; then
 fi
 
 # Default: start Nyxuri Shell via quickshell
+prepare_qml_cache
+prepare_qt_font_env
+prepare_timezone_env
 exec qs -p "${SHELL_DIR}" --no-duplicate "$@"

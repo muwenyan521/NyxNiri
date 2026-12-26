@@ -1251,10 +1251,10 @@
     "method": "open"
   },
   {
-    "id": "nyxuri:control-center:open:keystone",
+    "id": "nyxuri:control-center:open:bar.island",
     "category": "nyxuri",
-    "name": "Control center: open Keystone",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"control-center\" \"open\" \"keystone\"",
+    "name": "Control center: open Island",
+    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"control-center\" \"open\" \"bar.island\"",
     "parameters": false,
     "target": "control-center",
     "method": "open"
@@ -1341,10 +1341,10 @@
     "method": "toggle"
   },
   {
-    "id": "nyxuri:control-center:toggle:keystone",
+    "id": "nyxuri:control-center:toggle:bar.island",
     "category": "nyxuri",
-    "name": "Control center: toggle Keystone",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"control-center\" \"toggle\" \"keystone\"",
+    "name": "Control center: toggle Island",
+    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"control-center\" \"toggle\" \"bar.island\"",
     "parameters": false,
     "target": "control-center",
     "method": "toggle"
@@ -1375,69 +1375,6 @@
     "parameters": false,
     "target": "control-center",
     "method": "toggle"
-  },
-  {
-    "id": "nyxuri:keystone:cancelRecord",
-    "category": "nyxuri",
-    "name": "Keystone: cancel record",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"keystone\" \"cancelRecord\"",
-    "parameters": false,
-    "target": "keystone",
-    "method": "cancelRecord"
-  },
-  {
-    "id": "nyxuri:keystone:closeAllOthers",
-    "category": "nyxuri",
-    "name": "Keystone: close all others",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"keystone\" \"closeAllOthers\"",
-    "parameters": false,
-    "target": "keystone",
-    "method": "closeAllOthers"
-  },
-  {
-    "id": "nyxuri:keystone:currentStyle",
-    "category": "nyxuri",
-    "name": "Keystone: current style",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"keystone\" \"currentStyle\"",
-    "parameters": false,
-    "target": "keystone",
-    "method": "currentStyle"
-  },
-  {
-    "id": "nyxuri:keystone:dashboard",
-    "category": "nyxuri",
-    "name": "Keystone: dashboard",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"keystone\" \"dashboard\"",
-    "parameters": false,
-    "target": "keystone",
-    "method": "dashboard"
-  },
-  {
-    "id": "nyxuri:keystone:hub",
-    "category": "nyxuri",
-    "name": "Keystone: hub",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"keystone\" \"hub\"",
-    "parameters": false,
-    "target": "keystone",
-    "method": "hub"
-  },
-  {
-    "id": "nyxuri:keystone:lyrics",
-    "category": "nyxuri",
-    "name": "Keystone: lyrics",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"keystone\" \"lyrics\"",
-    "parameters": false,
-    "target": "keystone",
-    "method": "lyrics"
-  },
-  {
-    "id": "nyxuri:keystone:tools",
-    "category": "nyxuri",
-    "name": "Keystone: tools",
-    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"keystone\" \"tools\"",
-    "parameters": false,
-    "target": "keystone",
-    "method": "tools"
   },
   {
     "id": "nyxuri:sidebar:open",
@@ -1581,6 +1518,15 @@
     "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"power-menu\" \"toggle\"",
     "parameters": false,
     "target": "power-menu",
+    "method": "toggle"
+  },
+  {
+    "id": "nyxuri:clipboard:toggle",
+    "category": "nyxuri",
+    "name": "Clipboard: toggle",
+    "expression": "spawn \"nyxuri-shell\" \"--ipc\" \"clipboard\" \"toggle\"",
+    "parameters": false,
+    "target": "clipboard",
     "method": "toggle"
   }
 ]

@@ -4,9 +4,11 @@ import QtQuick.Controls.Material
 import qs.ui
 import qs.commons
 import qs.services
+import qs.services.cards
 import qs.commons.cards
 import "./DesktopCardLayout.js" as DesktopCardLayout
 import qs.commons.i18n
+import qs.ui.m3 as M3
 
 Item {
     id: root
@@ -23,20 +25,15 @@ Item {
     property real dragOffsetX: 0
     property real dragOffsetY: 0
     readonly property var cardState: SystemCardService.cards[root.tileId] || null
-    readonly property bool canDrag: root.active && root.hostItem !== null && SystemCardService.isFreeLayoutMode(
-                                        SystemCardService.globalDesktopLayoutMode)
+    readonly property bool canDrag: root.active && root.hostItem !== null && SystemCardService.isFreeLayoutMode(SystemCardService.globalDesktopLayoutMode)
 
     function updateDragPosition(x, y) {
         root.rawDragX = Number(x);
         root.rawDragY = Number(y);
-        const point = PersonalizationConfig.desktopCardGridSnapEnabled ? DesktopCardLayout.snapPoint(
-                                                                             root.rawDragX, root.rawDragY,
-                                                                             root.width, root.height,
-                                                                             root.hostItem.width,
-                                                                             root.hostItem.height) : {
-                                                                             "x": root.rawDragX,
-                                                                             "y": root.rawDragY
-                                                                         };
+        const point = PersonalizationConfig.desktopCardGridSnapEnabled ? DesktopCardLayout.snapPoint(root.rawDragX, root.rawDragY, root.width, root.height, root.hostItem.width, root.hostItem.height) : {
+            "x": root.rawDragX,
+            "y": root.rawDragY
+        };
         root.dragX = point.x;
         root.dragY = point.y;
         if (root.placementController && typeof root.placementController.updateCardDrag === "function")
@@ -64,8 +61,7 @@ Item {
     }
 
     HoverHandler {
-        cursorShape: !root.canDrag ? Qt.ArrowCursor : dragHandler.active ? Qt.ClosedHandCursor :
-                                                                           Qt.OpenHandCursor
+        cursorShape: !root.canDrag ? Qt.ArrowCursor : dragHandler.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
     }
 
     DragHandler {
@@ -93,8 +89,7 @@ Item {
                 started = true;
                 const point = dragHandler.hostPoint();
                 const visibleTopLeft = root.mapToItem(root.hostItem, 0, 0);
-                if (root.placementController && typeof root.placementController.beginCardDrag
-                        === "function") {
+                if (root.placementController && typeof root.placementController.beginCardDrag === "function") {
                     const presented = root.placementController.beginCardDrag();
                     if (presented) {
                         visibleTopLeft.x = Number(presented.x);
@@ -112,12 +107,10 @@ Item {
                     positions = root.placementController.finishCardDrag(root.dragX, root.dragY);
 
                 if (Array.isArray(positions) && positions.length > 0) {
-                    SystemCardService.setDesktopScreenPositions(positions, !SystemCardService.isFreeLayoutMode(
-                                                                    SystemCardService.globalDesktopLayoutMode));
+                    SystemCardService.setDesktopScreenPositions(positions, !SystemCardService.isFreeLayoutMode(SystemCardService.globalDesktopLayoutMode));
                 }
                 root.dragging = false;
-                if (root.placementController && typeof root.placementController.completeCardDrag
-                        === "function")
+                if (root.placementController && typeof root.placementController.completeCardDrag === "function")
                     root.placementController.completeCardDrag();
             }
         }
@@ -160,10 +153,8 @@ Item {
     }
 
     Behavior on scale {
-        NumberAnimation {
-            duration: Appearance.animation.expressiveEffects.duration
-            easing.type: Appearance.animation.expressiveEffects.type
-            easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
+        M3.SpatialAnim {
+            speed: M3Motion.fast
         }
     }
 }

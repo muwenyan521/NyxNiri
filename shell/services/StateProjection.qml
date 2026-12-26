@@ -3,7 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.app
 
 // StateProjection — the running shell is a read-only projection of the unit
 // ledger (unit-model.md §6). state.json is the single switch truth; the
@@ -29,15 +28,27 @@ Singleton {
     // flash-mount in the window before the ledger read completes
     // (冷启动未启用域零实例化, shell AGENTS).
     property bool primed: false
+    property int revision: 0
+
+    signal unitsChanged
 
     property var _units: ({})
 
     // Full-ledger-key lookup: first-party units key as "shell.<domain>",
     // third-party plugins key as their reverse-DNS id (S1-3).
     function isEnabledUnit(unitId) {
+        if (!unitId)
+            return true;
+        const isFirstParty = String(unitId).indexOf("shell.") === 0;
         const record = root._units[unitId];
         if (!record)
-            return true;
+            // First-party shell.* plugins default enabled; third-party plugins
+            // stay off until an explicit ledger entry enables them (S1).
+            return isFirstParty;
+        if (typeof record === "string")
+            return record !== "disabled";
+        if (typeof record !== "object" || Array.isArray(record))
+            return isFirstParty;
         return record.state === "enabled";
     }
 
@@ -60,9 +71,12 @@ Singleton {
             root._units = parsed.plugins && typeof parsed.plugins === "object" ? parsed.plugins : {};
         } catch (error) {
             root.degraded = true;
+            root._units = {};
             console.warn("[StateProjection] ledger unreadable; projecting every unit as enabled:", error);
         }
         root.primed = true;
+        root.revision++;
+        root.unitsChanged();
     }
 
     FileView {
@@ -71,7 +85,6 @@ Singleton {
         path: root.ledgerPath
         blockLoading: true
         // watchChanges stays off on purpose: the unit-changed IPC event is
-        // the single notification channel (bridge: nyxuri/desktop/bridge.py).
         watchChanges: false
         onLoaded: root._absorb(configFile.text())
         onLoadFailed: error => {
@@ -81,9 +94,19 @@ Singleton {
                 return;
             }
             root.degraded = true;
+            root._units = {};
+            root.primed = true;
+            root.unitsChanged();
             console.warn("[StateProjection] ledger could not be read:", error);
         }
     }
 
-    Component.onCompleted: root.reload()
+    Component.onCompleted: {
+        ShellStartupService.registerQmlResource("StateProjection", "fileview", configFile);
+        root.reload();
+    }
+
+    Component.onDestruction: {
+        ShellStartupService.unregisterQmlResource("StateProjection", "fileview", configFile);
+    }
 }

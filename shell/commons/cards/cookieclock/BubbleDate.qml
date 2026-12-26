@@ -1,6 +1,6 @@
 import QtQuick
-import M3Shapes
 import qs.commons
+import qs.ui
 
 Item {
     id: root
@@ -13,20 +13,21 @@ Item {
     width: root.targetSize
     height: width
 
-    MaterialShape {
+    MaterialShapeCanvas {
         anchors.centerIn: parent
         implicitSize: root.targetSize
-        shape: root.month ? MaterialShape.Pill : MaterialShape.Pentagon
+        shape: root.month ? MaterialShapeCanvas.Shape.Pill : MaterialShapeCanvas.Shape.Pentagon
         color: root.month ? Appearance.colors.colSecondaryContainer : Appearance.colors.colTertiaryContainer
     }
 
     Text {
         anchors.centerIn: parent
+        renderType: Fonts.renderType
+        font.hintingPreference: Fonts.hintingPreference
         text: root.month ? String(root.monthNumber).padStart(2, "0") : root.day
-        color: root.month ? Appearance.colors.colOnSecondaryContainer :
-                            Appearance.colors.colOnTertiaryContainer
+        color: root.month ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnTertiaryContainer
         font.family: Fonts.expressive
-        font.pixelSize: 30
+        font.pixelSize: NexusStyle.font.headlineMedium
         font.weight: Font.Black
     }
 }

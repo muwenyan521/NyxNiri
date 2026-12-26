@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Qt5Compat.GraphicalEffects
 import Quickshell.Services.Notifications
 import qs.ui
@@ -15,13 +16,11 @@ Item {
     property bool imageLoaded: false
     property bool imageLoadFailed: false
     property bool appIconLoadFailed: false
-    readonly property bool isUrgent: urgency === NotificationUrgency.Critical || String(urgency).endsWith(
-                                         "Critical")
+    readonly property bool isUrgent: urgency === NotificationUrgency.Critical || String(urgency).endsWith("Critical")
+    readonly property real tileRadius: root.isUrgent ? Appearance.rounding.normal : root.width / 2
     readonly property bool appIconIsFile: appIcon.startsWith("file://") || appIcon.startsWith("/")
     readonly property string imageSource: normalizeSource(image)
-    readonly property string appIconSource: appIcon === "" ? "" : appIconIsFile ? normalizeSource(appIcon) :
-                                                                                  root.resolvedAppIcon.toString(
-                                                                                      )
+    readonly property string appIconSource: appIcon === "" ? "" : appIconIsFile ? normalizeSource(appIcon) : root.resolvedAppIcon.toString()
     readonly property bool hasImage: imageSource !== "" && !image.startsWith("icon:")
     readonly property bool hasAppIcon: appIconSource !== ""
     readonly property bool showImage: hasImage && imageLoaded && !imageLoadFailed
@@ -48,7 +47,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: root.isUrgent ? Appearance.rounding.normal : width / 2
+        radius: root.tileRadius
         color: root.isUrgent ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
     }
 
@@ -56,10 +55,11 @@ Item {
         anchors.centerIn: parent
         visible: root.showSymbol
         text: root.isUrgent ? "priority_high" : "notifications"
+        renderType: Fonts.renderType === Text.CurveRendering ? Text.CurveRendering : Text.NativeRendering
+        font.hintingPreference: Font.PreferNoHinting
         font.family: Fonts.materialSymbolsRounded
         font.pixelSize: root.width * 0.55
-        color: root.isUrgent ? Appearance.colors.colOnPrimaryContainer :
-                               Appearance.colors.colOnSecondaryContainer
+        color: root.isUrgent ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
     }
 
     ThemeIcon {
@@ -86,6 +86,7 @@ Item {
 
         anchors.fill: parent
         source: root.imageSource
+        sourceSize: Qt.size(Math.max(1, Math.ceil(width * Screen.devicePixelRatio)), Math.max(1, Math.ceil(height * Screen.devicePixelRatio)))
         fillMode: Image.PreserveAspectCrop
         cache: false
         asynchronous: true
@@ -100,7 +101,7 @@ Item {
         id: imageMask
 
         anchors.fill: parent
-        radius: width / 2
+        radius: root.tileRadius
         visible: false
     }
 

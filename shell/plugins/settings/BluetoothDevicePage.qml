@@ -7,7 +7,8 @@ import qs.commons
 import qs.services
 import qs.ui
 import qs.commons.i18n
-import qs.ui
+import qs.ui.m3 as M3
+import qs.ui.preferences
 
 // Bluetooth device subpage (T3 M4): NexusPageBase subpage titled by the
 // device itself. The connect/disconnect and battery rows carry trailing
@@ -27,12 +28,9 @@ NexusPageBase {
     property string deviceAdapterId: ""
     property bool pageReady: false
     readonly property var device: BluetoothService.devices.find(candidate => {
-        return candidate.address === root.deviceAddress && (root.deviceAdapterId.length === 0
-                                                            || candidate.adapterId === root.deviceAdapterId);
+        return candidate.address === root.deviceAddress && (root.deviceAdapterId.length === 0 || candidate.adapterId === root.deviceAdapterId);
     }) || null
-    readonly property bool deviceChanging: root.device && (root.device.connecting
-                                                           || root.device.disconnecting
-                                                           || root.device.pairing)
+    readonly property bool deviceChanging: root.device && (root.device.connecting || root.device.disconnecting || root.device.pairing)
 
     signal returnRequested
 
@@ -52,8 +50,7 @@ NexusPageBase {
             return I18n.tr("Disconnecting…");
 
         if (root.device.connected)
-            return root.device.batteryAvailable ? I18n.tr("Connected · %1%").arg(root.device.batteryLevel) :
-                                                  I18n.tr("Connected");
+            return root.device.batteryAvailable ? I18n.tr("Connected · %1%").arg(root.device.batteryLevel) : I18n.tr("Connected");
 
         return I18n.tr("Saved");
     }
@@ -87,7 +84,7 @@ NexusPageBase {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
-        spacing: NexusStyle.padding.extraSmall / 2
+        spacing: M3Tokens.dp(2)
 
         InlineStatusBanner {
             Layout.fillWidth: true
@@ -100,7 +97,7 @@ NexusPageBase {
         ConnectedRect {
             first: true
             Layout.fillWidth: true
-            implicitHeight: statusRowLayout.implicitHeight + NexusStyle.padding.medium * 2
+            implicitHeight: statusRowLayout.implicitHeight + M3Tokens.padding.medium * 2
 
             RowLayout {
                 id: statusRowLayout
@@ -108,31 +105,31 @@ NexusPageBase {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: NexusStyle.padding.largeIncreased
-                anchors.rightMargin: NexusStyle.padding.largeIncreased
-                spacing: NexusStyle.padding.small
+                anchors.leftMargin: M3Tokens.padding.largeIncreased
+                anchors.rightMargin: M3Tokens.padding.largeIncreased
+                spacing: M3Tokens.spacing.small
 
                 MaterialSymbol {
                     text: BluetoothDeviceIcon.iconName(root.device)
-                    iconSize: NexusStyle.icon.medium
+                    iconSize: M3Tokens.size.iconM
                     fill: 1
-                    color: Appearance.m3colors.m3onSurfaceVariant
+                    color: M3Tokens.color.m3onSurfaceVariant
                 }
 
                 StyledText {
                     Layout.fillWidth: true
                     text: root.statusText()
-                    color: Appearance.m3colors.m3onSurface
-                    font.pixelSize: NexusStyle.font.bodyMedium
+                    color: M3Tokens.color.m3onSurface
+                    font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.baseline.bodyMedium.size)
                     elide: Text.ElideRight
                 }
 
-                ActionButton {
+                M3.Button {
                     visible: root.device !== null
-                    enabled: root.device && BluetoothService.enabled && !BluetoothService.busy &&
-                             !root.deviceChanging && (!root.device.blocked || root.device.connected)
-                    filled: root.device ? !root.device.connected : false
-                    iconName: root.device && root.device.connected ? "link_off" : "link"
+                    size: "xs"
+                    variant: root.device && !root.device.connected ? "filled" : "tonal"
+                    enabled: root.device && BluetoothService.enabled && !BluetoothService.busy && !root.deviceChanging && (!root.device.blocked || root.device.connected)
+                    icon: root.device && root.device.connected ? "link_off" : "link"
                     text: root.device && root.device.connected ? I18n.tr("Disconnect") : I18n.tr("Connect")
                     onClicked: {
                         if (!root.device)
@@ -204,7 +201,7 @@ NexusPageBase {
         ConnectedRect {
             first: true
             Layout.fillWidth: true
-            implicitHeight: batteryRowLayout.implicitHeight + NexusStyle.padding.medium * 2
+            implicitHeight: batteryRowLayout.implicitHeight + M3Tokens.padding.medium * 2
 
             RowLayout {
                 id: batteryRowLayout
@@ -212,48 +209,62 @@ NexusPageBase {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: NexusStyle.padding.largeIncreased
-                anchors.rightMargin: NexusStyle.padding.largeIncreased
-                spacing: NexusStyle.padding.small
+                anchors.leftMargin: M3Tokens.padding.largeIncreased
+                anchors.rightMargin: M3Tokens.padding.largeIncreased
+                spacing: M3Tokens.spacing.small
 
                 MaterialSymbol {
                     text: "battery_full"
-                    iconSize: NexusStyle.icon.medium
+                    iconSize: M3Tokens.size.iconM
                     fill: 1
-                    color: Appearance.m3colors.m3onSurfaceVariant
+                    color: M3Tokens.color.m3onSurfaceVariant
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: M3Tokens.dp(2)
 
                     StyledText {
                         Layout.fillWidth: true
                         text: I18n.tr("Battery")
-                        color: Appearance.m3colors.m3onSurface
-                        font.pixelSize: NexusStyle.font.bodyMedium
+                        color: M3Tokens.color.m3onSurface
+                        font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.baseline.bodyMedium.size)
                         elide: Text.ElideRight
                     }
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: root.device && root.device.batteryAvailable ? I18n.tr("%1%").arg(
-                                                                                root.device.batteryLevel) :
-                                                                            I18n.tr("Unavailable")
-                        color: Appearance.m3colors.m3outline
-                        font.pixelSize: NexusStyle.font.labelSmall
+                        text: root.device && root.device.batteryAvailable ? I18n.tr("%1%").arg(root.device.batteryLevel) : I18n.tr("Unavailable")
+                        color: M3Tokens.color.m3onSurfaceVariant
+                        font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.baseline.bodySmall.size)
                         elide: Text.ElideRight
                     }
                 }
 
-                ThinReadOnlySlider {
+                // M3 Expressive linear battery meter (replaces retired ThinReadOnlySlider).
+                M3.Surface {
+                    id: batteryTrack
+
+                    readonly property real ratio: Math.max(0, Math.min(1, root.device && root.device.batteryAvailable ? root.device.battery : 0))
+
                     visible: root.device && root.device.batteryAvailable
-                    Layout.preferredWidth: visible ? Math.min(180, Math.max(80, root.width * 0.28)) : 0
-                    value: root.device && root.device.batteryAvailable ? root.device.battery : 0
-                    Accessible.name: root.device && root.device.batteryAvailable ? I18n.tr(
-                                                                                       "Device battery %1%").arg(
-                                                                                       root.device.batteryLevel) :
-                                                                                   I18n.tr("Device battery unavailable")
+                    Layout.preferredWidth: visible ? Math.min(M3Tokens.dp(180), Math.max(M3Tokens.dp(80), root.width * 0.28)) : 0
+                    Layout.preferredHeight: M3Tokens.dp(8)
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: M3Tokens.resolvedRadius(M3Tokens.shape.full, width, height)
+                    animateRadius: false
+                    surfaceColor: M3Tokens.color.m3secondaryContainer
+                    Accessible.name: root.device && root.device.batteryAvailable ? I18n.tr("Device battery %1%").arg(root.device.batteryLevel) : I18n.tr("Device battery unavailable")
+
+                    M3.Surface {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: Math.max(0, batteryTrack.width * batteryTrack.ratio)
+                        radius: M3Tokens.resolvedRadius(M3Tokens.shape.full, width, height)
+                        animateRadius: false
+                        surfaceColor: M3Tokens.color.m3primary
+                    }
                 }
             }
         }
@@ -277,25 +288,28 @@ NexusPageBase {
             id: forgetDialog
 
             anchors.centerIn: Overlay.overlay
-            width: Math.min(420, root.width - NexusStyle.padding.large * 2)
-            dialogTitle: root.device ? I18n.tr("Forget “%1”?").arg(root.device.name) : I18n.tr(
-                                           "Forget device?")
+            width: Math.min(M3Tokens.dp(420), root.width - M3Tokens.padding.large * 2)
+            dialogTitle: root.device ? I18n.tr("Forget “%1”?").arg(root.device.name) : I18n.tr("Forget device?")
             messageText: I18n.tr("This removes the saved Bluetooth pairing information for this device.")
 
             actionsComponent: Component {
                 RowLayout {
-                    spacing: NexusStyle.padding.small
+                    spacing: M3Tokens.spacing.small
 
                     Item {
                         Layout.fillWidth: true
                     }
 
-                    ActionButton {
+                    M3.Button {
+                        size: "s"
+                        variant: "text"
                         text: I18n.tr("Cancel")
                         onClicked: forgetDialog.close()
                     }
 
-                    ActionButton {
+                    M3.Button {
+                        size: "s"
+                        variant: "filled"
                         enabled: root.device !== null && !BluetoothService.busy
                         text: I18n.tr("Forget")
                         onClicked: {

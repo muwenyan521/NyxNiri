@@ -7,6 +7,8 @@ import qs.ui
 import qs.services
 import "../../../../commons/DateFormat.js" as DateFormat
 import qs.commons.i18n
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 Rectangle {
     id: root
@@ -34,17 +36,15 @@ Rectangle {
         }
     ]
 
-    implicitHeight: collapsed ? collapsedRow.implicitHeight : 350
-    radius: Appearance.rounding.normal
-    color: BlurService.opaqueBackgroundColor(Appearance.m3colors.m3surfaceContainerLow)
+    implicitHeight: collapsed ? collapsedRow.implicitHeight : 336
+    radius: NexusStyle.rounding.largeIncreased
+    color: Appearance.m3colors.m3surfaceContainer
     clip: true
     focus: active
 
     Behavior on implicitHeight {
-        NumberAnimation {
-            duration: Appearance.animation.expressiveDefaultSpatial.duration
-            easing.type: Appearance.animation.expressiveDefaultSpatial.type
-            easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
+        M3.SpatialAnim {
+            speed: M3Motion.normal
         }
     }
 
@@ -153,43 +153,44 @@ Rectangle {
         RippleButton {
             id: expandButton
 
-            Layout.leftMargin: 10
-            Layout.topMargin: 10
-            Layout.bottomMargin: 10
+            Layout.leftMargin: NexusStyle.padding.small
+            Layout.topMargin: NexusStyle.padding.small
+            Layout.bottomMargin: NexusStyle.padding.small
             implicitWidth: 34
             implicitHeight: 34
-            buttonRadius: Appearance.rounding.full
-            containerColor: Appearance.colors.colLayer2
-            stateLayerColor: Appearance.colors.colLayer2Hover
-            pressedStateLayerColor: Appearance.colors.colLayer2Active
-            rippleColor: Appearance.colors.colOnLayer2
+            buttonRadius: NexusStyle.rounding.full
+            buttonRadiusPressed: NexusStyle.rounding.small
+            containerColor: Appearance.m3colors.m3surfaceContainerHigh
+            hoverStateLayerColor: Appearance.m3colors.m3onSurface
+            pressedStateLayerColor: Appearance.m3colors.m3onSurface
+            rippleColor: Appearance.m3colors.m3onSurface
             Accessible.name: I18n.tr("Expand tools")
             onClicked: root.setCollapsed(false)
 
             contentItem: MaterialSymbol {
                 text: "keyboard_arrow_up"
-                iconSize: 22
-                color: Appearance.colors.colOnLayer1
+                iconSize: NexusStyle.icon.small
+                color: Appearance.m3colors.m3onSurface
             }
 
-            StyledToolTip {
+            PopupToolTip {
                 text: I18n.tr("Expand tools")
-                alternativeVisibleCondition: expandButton.activeFocus
+                extraVisibleCondition: expandButton.pointerHovered || expandButton.visualFocus
             }
         }
 
-        Text {
+        StyledText {
             id: collapsedText
 
             readonly property int remainingTasks: TodoService.list.filter(task => !task.done).length
 
             Layout.fillWidth: true
-            Layout.rightMargin: 10
+            Layout.rightMargin: NexusStyle.padding.medium
             Layout.alignment: Qt.AlignVCenter
             text: root.formattedDate(root.currentDate) + I18n.tr("   •   %1 tasks").arg(remainingTasks)
-            color: Appearance.colors.colOnLayer1
+            color: Appearance.m3colors.m3onSurface
             font.family: Fonts.ui
-            font.pixelSize: 15
+            font.pixelSize: NexusStyle.font.bodyMedium
             elide: Text.ElideRight
         }
     }
@@ -214,23 +215,24 @@ Rectangle {
                 anchors.top: parent.top
                 implicitWidth: 34
                 implicitHeight: 34
-                buttonRadius: Appearance.rounding.full
-                containerColor: Appearance.colors.colLayer2
-                stateLayerColor: Appearance.colors.colLayer2Hover
-                pressedStateLayerColor: Appearance.colors.colLayer2Active
-                rippleColor: Appearance.colors.colOnLayer2
+                buttonRadius: NexusStyle.rounding.full
+                buttonRadiusPressed: NexusStyle.rounding.small
+                containerColor: Appearance.m3colors.m3surfaceContainerHigh
+                hoverStateLayerColor: Appearance.m3colors.m3onSurface
+                pressedStateLayerColor: Appearance.m3colors.m3onSurface
+                rippleColor: Appearance.m3colors.m3onSurface
                 Accessible.name: I18n.tr("Collapse tools")
                 onClicked: root.setCollapsed(true)
 
                 contentItem: MaterialSymbol {
                     text: "keyboard_arrow_down"
-                    iconSize: 22
-                    color: Appearance.colors.colOnLayer1
+                    iconSize: NexusStyle.icon.small
+                    color: Appearance.m3colors.m3onSurface
                 }
 
-                StyledToolTip {
+                PopupToolTip {
                     text: I18n.tr("Collapse tools")
-                    alternativeVisibleCondition: collapseButton.activeFocus
+                    extraVisibleCondition: collapseButton.pointerHovered || collapseButton.visualFocus
                 }
             }
 
@@ -247,14 +249,12 @@ Rectangle {
                     y: root.selectedTab * 56 + 12
                     width: 56
                     height: 32
-                    radius: Appearance.rounding.full
-                    color: Appearance.colors.colSecondaryContainer
+                    radius: NexusStyle.rounding.full
+                    color: Appearance.m3colors.m3secondaryContainer
 
                     Behavior on y {
-                        NumberAnimation {
-                            duration: Appearance.animation.expressiveFastSpatial.duration
-                            easing.type: Appearance.animation.expressiveFastSpatial.type
-                            easing.bezierCurve: Appearance.animation.expressiveFastSpatial.bezierCurve
+                        M3.SpatialAnim {
+                            speed: M3Motion.fast
                         }
                     }
                 }
@@ -276,11 +276,11 @@ Rectangle {
                             implicitWidth: 56
                             implicitHeight: 56
                             toggled: root.selectedTab === index
-                            buttonRadius: Appearance.rounding.full
+                            buttonRadius: NexusStyle.rounding.full
                             containerColor: "transparent"
-                            stateLayerColor: Appearance.colors.colLayer1Hover
-                            pressedStateLayerColor: Appearance.colors.colLayer1Active
-                            rippleColor: Appearance.colors.colLayer1
+                            hoverStateLayerColor: Appearance.m3colors.m3onSurface
+                            pressedStateLayerColor: Appearance.m3colors.m3onSurface
+                            rippleColor: Appearance.m3colors.m3onSurface
                             Accessible.name: modelData.name
                             onClicked: root.setSelectedTab(index)
 
@@ -291,30 +291,25 @@ Rectangle {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: tabButton.modelData.icon
-                                    iconSize: 24
+                                    iconSize: NexusStyle.icon.medium
                                     fill: tabButton.toggled ? 1 : 0
-                                    color: tabButton.toggled ? Appearance.colors.colOnSecondaryContainer :
-                                                               Appearance.colors.colOnLayer1
+                                    color: tabButton.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.m3colors.m3onSurfaceVariant
 
                                     Behavior on color {
-                                        ColorAnimation {
-                                            duration: Appearance.animation.expressiveDefaultEffects.duration
-                                            easing.type: Appearance.animation.expressiveDefaultEffects.type
-                                            easing.bezierCurve:
-                                                Appearance.animation.expressiveDefaultEffects.bezierCurve
+                                        M3.ColorAnim {
+                                            speed: M3Motion.normal
                                         }
                                     }
                                 }
 
-                                Text {
+                                StyledText {
                                     anchors.top: tabIcon.bottom
                                     anchors.topMargin: 1
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: tabButton.modelData.name
-                                    color: tabButton.toggled ? Appearance.colors.colOnSecondaryContainer :
-                                                               Appearance.colors.colOnLayer1
+                                    color: tabButton.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.m3colors.m3onSurfaceVariant
                                     font.family: Fonts.ui
-                                    font.pixelSize: 12
+                                    font.pixelSize: NexusStyle.font.labelSmall
                                 }
                             }
                         }
@@ -343,22 +338,18 @@ Rectangle {
     SequentialAnimation {
         id: collapseTransition
 
-        NumberAnimation {
+        M3.EffectsAnim {
+            speed: M3Motion.normal
             target: expandedRow
             property: "opacity"
             to: 0
-            duration: Appearance.animation.expressiveDefaultSpatial.duration / 2
-            easing.type: Appearance.animation.expressiveDefaultSpatial.type
-            easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
         }
 
-        NumberAnimation {
+        M3.EffectsAnim {
+            speed: M3Motion.normal
             target: collapsedRow
             property: "opacity"
             to: 1
-            duration: Appearance.animation.expressiveDefaultSpatial.duration / 2
-            easing.type: Appearance.animation.expressiveDefaultSpatial.type
-            easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
         }
 
         ScriptAction {
@@ -372,22 +363,18 @@ Rectangle {
     SequentialAnimation {
         id: expandTransition
 
-        NumberAnimation {
+        M3.EffectsAnim {
+            speed: M3Motion.normal
             target: collapsedRow
             property: "opacity"
             to: 0
-            duration: Appearance.animation.expressiveDefaultSpatial.duration / 2
-            easing.type: Appearance.animation.expressiveDefaultSpatial.type
-            easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
         }
 
-        NumberAnimation {
+        M3.EffectsAnim {
+            speed: M3Motion.normal
             target: expandedRow
             property: "opacity"
             to: 1
-            duration: Appearance.animation.expressiveDefaultSpatial.duration / 2
-            easing.type: Appearance.animation.expressiveDefaultSpatial.type
-            easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
         }
 
         ScriptAction {
@@ -404,22 +391,18 @@ Rectangle {
         property bool down: true
 
         ParallelAnimation {
-            NumberAnimation {
+            M3.EffectsAnim {
+                speed: M3Motion.normal
                 target: pageLoader
                 property: "opacity"
                 to: 0
-                duration: Appearance.animation.expressiveDefaultEffects.duration
-                easing.type: Appearance.animation.expressiveDefaultEffects.type
-                easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
             }
 
-            NumberAnimation {
+            M3.SpatialAnim {
+                speed: M3Motion.normal
                 target: pageLoader.anchors
                 property: "topMargin"
                 to: pageSwitchAnimation.down ? -10 : 10
-                duration: Appearance.animation.expressiveDefaultEffects.duration
-                easing.type: Appearance.animation.expressiveDefaultEffects.type
-                easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
             }
         }
 
@@ -434,22 +417,18 @@ Rectangle {
         }
 
         ParallelAnimation {
-            NumberAnimation {
+            M3.SpatialAnim {
+                speed: M3Motion.normal
                 target: pageLoader.anchors
                 property: "topMargin"
                 to: 0
-                duration: Appearance.animation.expressiveDefaultEffects.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
             }
 
-            NumberAnimation {
+            M3.EffectsAnim {
+                speed: M3Motion.normal
                 target: pageLoader
                 property: "opacity"
                 to: 1
-                duration: Appearance.animation.expressiveDefaultEffects.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
             }
         }
 
@@ -471,8 +450,7 @@ Rectangle {
     Component {
         id: timerComponent
         TimerWidget {
-            shortcutsEnabled: root.active && !root.collapsed && root.selectedTab === 2 && root.displayedTab
-                              === 2
+            shortcutsEnabled: root.active && !root.collapsed && root.selectedTab === 2 && root.displayedTab === 2
         }
     }
 }

@@ -13,35 +13,38 @@ Singleton {
     property real backgroundOpacity: 1
     property real backgroundTransparency: 0
     property real contentTransparency: 0.9
+    property real cornerRadiusScale: 1.0
+    property real uiFontScale: 1.0
+    // Global customizable density axis consumed by M3Tokens (clamped 0.75..1.25).
+    // Presets live in M3Tokens: compact 0.85 / standard 1.0 / comfortable 1.1.
+    property real densityScale: 1.0
+    // Global Material 3 Expressive motion scheme ("expressive" | "standard")
+    // and speed multiplier (clamped 0.25..3.0), consumed by M3Motion.
+    property string motionScheme: "expressive"
+    property real motionSpeedScale: 1.0
+    // Nyxuri Variant (informed by M3 transitions.md §10): disables spatial slide/bounce
+    // and falls back to subtle effects fades in M3RevealContainer.
+    property bool reducedMotion: false
+    property bool globalBorderEnabled: false
+    property real globalBorderOpacity: 0.35
     // Compositor blur capability, injected by services/BlurService. The
     // shared layer cannot read config or probe the compositor itself.
     property bool compositorBlurEnabled: true
     property QtObject m3colors
-    property QtObject animationCurves
-    property QtObject animation
+    // Motion switch for components that guard Behavior blocks. Kept as a
+    // token so a future "reduce motion" preference has one owner; always on
+    // today (the end4 bar/members sweep read this name).
+    readonly property bool animationsEnabled: true
     property QtObject colors
     property QtObject rounding
     property QtObject spacing
     property QtObject scrollBar
     property QtObject interaction
-    // end4-pC sources read type through Appearance.font.pixelSize.<token>; nyxuri
-    // keeps it in Typography under Material 3 token names. Binding the upstream
-    // names here lets ported components run unmodified instead of being rewritten
-    // token by token — the names are the only difference, not the scale.
+    // Font families only. D-1 retired the end4 pixelSize ladder that used to
+    // live here (10/12/13/15/16/17/19/22): every surface now reads type from
+    // the single M3 scale in NexusStyle.font, bar included.
     readonly property QtObject font: QtObject {
-        readonly property QtObject pixelSize: QtObject {
-            readonly property int smallest: Typography.labelSmall.pixelSize
-            readonly property int smaller: Typography.bodySmall.pixelSize
-            readonly property int smallie: Typography.labelMedium.pixelSize
-            readonly property int small: Typography.bodyMedium.pixelSize
-            readonly property int normal: Typography.bodyLarge.pixelSize
-            readonly property int large: Typography.titleMedium.pixelSize
-            readonly property int larger: Typography.titleLarge.pixelSize
-            readonly property int huge: Typography.headlineSmall.pixelSize
-            readonly property int title: Typography.headlineMedium.pixelSize
-        }
-
-        readonly property string main: Typography.bodyLarge.family
+        readonly property string main: Fonts.ui
         readonly property string monospace: Fonts.mono
         readonly property string iconMaterial: Fonts.materialSymbolsRounded
     }
@@ -54,8 +57,7 @@ Singleton {
         const amount = percentage === undefined ? 0.5 : percentage;
         const c1 = Qt.color(color1);
         const c2 = Qt.color(color2);
-        return Qt.rgba(amount * c1.r + (1 - amount) * c2.r, amount * c1.g + (1 - amount) * c2.g, amount
-                       * c1.b + (1 - amount) * c2.b, amount * c1.a + (1 - amount) * c2.a);
+        return Qt.rgba(amount * c1.r + (1 - amount) * c2.r, amount * c1.g + (1 - amount) * c2.g, amount * c1.b + (1 - amount) * c2.b, amount * c1.a + (1 - amount) * c2.a);
     }
 
     function transparentize(color, percentage) {
@@ -77,9 +79,7 @@ Singleton {
         const base = Qt.color(baseColor);
         const target = Qt.color(targetColor);
         const invOpacity = 1 - opacity;
-        return Qt.rgba(clamp01((target.r - base.r * invOpacity) / opacity), clamp01((target.g - base.g
-                                                                                     * invOpacity) / opacity),
-                       clamp01((target.b - base.b * invOpacity) / opacity), opacity);
+        return Qt.rgba(clamp01((target.r - base.r * invOpacity) / opacity), clamp01((target.g - base.g * invOpacity) / opacity), clamp01((target.b - base.b * invOpacity) / opacity), opacity);
     }
 
     m3colors: QtObject {
@@ -130,6 +130,7 @@ Singleton {
         property color m3surfaceDim: "#0f1416"
         property color m3surfaceTint: "#88d0ec"
         property color m3surfaceVariant: "#40484c"
+        property color m3success: root.effectiveMatugenMode === "dark" ? "#7fdc93" : "#2e7d32"
         property color m3tertiary: "#c3c3eb"
         property color m3tertiaryContainer: "#434465"
         property color m3tertiaryFixed: "#e1e0ff"
@@ -140,62 +141,40 @@ Singleton {
         property color colSubtext: root.m3colors.m3outline
 
         property color colLayer0Base: root.mix(root.m3colors.m3background, root.m3colors.m3primary, 0.99)
-        property color colLayer0: root.transparentize(colLayer0Base, root.backgroundTransparency)
+        property color colLayer0: root.transparentize(colLayer0Base, 1 - root.backgroundOpacity * (1 - root.backgroundTransparency))
         property color colOnLayer0: root.m3colors.m3onBackground
-        property color colLayer0Hover: root.transparentize(root.mix(colLayer0, colOnLayer0, 0.9),
-                                                           root.contentTransparency)
+        property color colLayer0Hover: root.transparentize(root.mix(colLayer0, colOnLayer0, 0.9), root.contentTransparency)
 
-        property color colLayer0Active: root.transparentize(root.mix(colLayer0, colOnLayer0, 0.8),
-                                                            root.contentTransparency)
+        property color colLayer0Active: root.transparentize(root.mix(colLayer0, colOnLayer0, 0.8), root.contentTransparency)
 
         property color colLayer0Border: root.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
 
         property color colLayer1Base: root.m3colors.m3surfaceContainerLow
-        property color colLayer1: root.solveOverlayColor(colLayer0Base, colLayer1Base, 1
-                                                         - root.contentTransparency)
+        property color colLayer1: root.solveOverlayColor(colLayer0Base, colLayer1Base, 1 - root.contentTransparency)
         property color colOnLayer1: root.m3colors.m3onSurfaceVariant
         property color colOnLayer1Inactive: root.mix(colOnLayer1, colLayer1, 0.45)
-        property color colLayer1Hover: root.transparentize(root.mix(colLayer1, colOnLayer1, 0.92),
-                                                           root.contentTransparency)
+        property color colLayer1Hover: root.transparentize(root.mix(colLayer1, colOnLayer1, 0.92), root.contentTransparency)
 
-        property color colLayer1Active: root.transparentize(root.mix(colLayer1, colOnLayer1, 0.85),
-                                                            root.contentTransparency)
+        property color colLayer1Active: root.transparentize(root.mix(colLayer1, colOnLayer1, 0.85), root.contentTransparency)
 
         property color colLayer2Base: root.m3colors.m3surfaceContainer
-        property color colLayer2: root.solveOverlayColor(colLayer1Base, colLayer2Base, 1
-                                                         - root.contentTransparency)
-        property color colLayer2Hover: root.solveOverlayColor(colLayer1Base, root.mix(colLayer2Base,
-                                                                                      colOnLayer2, 0.90), 1
-                                                              - root.contentTransparency)
-        property color colLayer2Active: root.solveOverlayColor(colLayer1Base, root.mix(colLayer2Base,
-                                                                                       colOnLayer2, 0.80), 1
-                                                               - root.contentTransparency)
-        property color colLayer2Disabled: root.solveOverlayColor(colLayer1Base, root.mix(colLayer2Base,
-                                                                                         root.m3colors.m3background,
-                                                                                         0.8), 1 - root.contentTransparency)
+        property color colLayer2: root.solveOverlayColor(colLayer1Base, colLayer2Base, 1 - root.contentTransparency)
+        property color colLayer2Hover: root.solveOverlayColor(colLayer1Base, root.mix(colLayer2Base, colOnLayer2, 0.90), 1 - root.contentTransparency)
+        property color colLayer2Active: root.solveOverlayColor(colLayer1Base, root.mix(colLayer2Base, colOnLayer2, 0.80), 1 - root.contentTransparency)
+        property color colLayer2Disabled: root.solveOverlayColor(colLayer1Base, root.mix(colLayer2Base, root.m3colors.m3background, 0.8), 1 - root.contentTransparency)
         property color colOnLayer2: root.m3colors.m3onSurface
         property color colOnLayer2Disabled: root.mix(colOnLayer2, root.m3colors.m3background, 0.4)
 
         property color colLayer3Base: root.m3colors.m3surfaceContainerHigh
-        property color colLayer3: root.solveOverlayColor(colLayer2Base, colLayer3Base, 1
-                                                         - root.contentTransparency)
-        property color colLayer3Hover: root.solveOverlayColor(colLayer2Base, root.mix(colLayer3Base,
-                                                                                      colOnLayer3, 0.90), 1
-                                                              - root.contentTransparency)
-        property color colLayer3Active: root.solveOverlayColor(colLayer2Base, root.mix(colLayer3Base,
-                                                                                       colOnLayer3, 0.80), 1
-                                                               - root.contentTransparency)
+        property color colLayer3: root.solveOverlayColor(colLayer2Base, colLayer3Base, 1 - root.contentTransparency)
+        property color colLayer3Hover: root.solveOverlayColor(colLayer2Base, root.mix(colLayer3Base, colOnLayer3, 0.90), 1 - root.contentTransparency)
+        property color colLayer3Active: root.solveOverlayColor(colLayer2Base, root.mix(colLayer3Base, colOnLayer3, 0.80), 1 - root.contentTransparency)
         property color colOnLayer3: root.m3colors.m3onSurface
 
         property color colLayer4Base: root.m3colors.m3surfaceContainerHighest
-        property color colLayer4: root.solveOverlayColor(colLayer3Base, colLayer4Base, 1
-                                                         - root.contentTransparency)
-        property color colLayer4Hover: root.solveOverlayColor(colLayer3Base, root.mix(colLayer4Base,
-                                                                                      colOnLayer4, 0.90), 1
-                                                              - root.contentTransparency)
-        property color colLayer4Active: root.solveOverlayColor(colLayer3Base, root.mix(colLayer4Base,
-                                                                                       colOnLayer4, 0.80), 1
-                                                               - root.contentTransparency)
+        property color colLayer4: root.solveOverlayColor(colLayer3Base, colLayer4Base, 1 - root.contentTransparency)
+        property color colLayer4Hover: root.solveOverlayColor(colLayer3Base, root.mix(colLayer4Base, colOnLayer4, 0.90), 1 - root.contentTransparency)
+        property color colLayer4Active: root.solveOverlayColor(colLayer3Base, root.mix(colLayer4Base, colOnLayer4, 0.80), 1 - root.contentTransparency)
         property color colOnLayer4: root.m3colors.m3onSurface
 
         property color colPrimary: root.m3colors.m3primary
@@ -217,10 +196,8 @@ Singleton {
         property color colSecondaryActive: root.mix(colSecondary, colLayer1Active, 0.4)
         property color colSecondaryContainer: root.m3colors.m3secondaryContainer
         property color colOnSecondaryContainer: root.m3colors.m3onSecondaryContainer
-        property color colSecondaryContainerHover: root.mix(colSecondaryContainer, colOnSecondaryContainer,
-                                                            0.90)
-        property color colSecondaryContainerActive: root.mix(colSecondaryContainer, colOnSecondaryContainer,
-                                                             0.54)
+        property color colSecondaryContainerHover: root.mix(colSecondaryContainer, colOnSecondaryContainer, 0.90)
+        property color colSecondaryContainerActive: root.mix(colSecondaryContainer, colOnSecondaryContainer, 0.54)
         property color colSecondaryFixed: root.m3colors.m3secondaryFixed
         property color colSecondaryFixedDim: root.m3colors.m3secondaryFixedDim
         property color colOnSecondaryFixed: root.m3colors.m3onSecondaryFixed
@@ -239,24 +216,13 @@ Singleton {
         property color colOnTertiaryFixed: root.m3colors.m3onTertiaryFixed
         property color colOnTertiaryFixedVariant: root.m3colors.m3onTertiaryFixedVariant
 
-        property color colBackgroundSurfaceContainer: root.transparentize(root.m3colors.m3surfaceContainer,
-                                                                          root.backgroundTransparency)
-        property color colSurfaceContainerLow: root.solveOverlayColor(root.m3colors.m3background,
-                                                                      root.m3colors.m3surfaceContainerLow, 1
-                                                                      - root.contentTransparency)
-        property color colSurfaceContainer: root.solveOverlayColor(root.m3colors.m3surfaceContainerLow,
-                                                                   root.m3colors.m3surfaceContainer, 1
-                                                                   - root.contentTransparency)
-        property color colSurfaceContainerHigh: root.solveOverlayColor(root.m3colors.m3surfaceContainer,
-                                                                       root.m3colors.m3surfaceContainerHigh,
-                                                                       1 - root.contentTransparency)
-        property color colSurfaceContainerHighest: root.solveOverlayColor(root.m3colors.m3surfaceContainerHigh,
-                                                                          root.m3colors.m3surfaceContainerHighest,
-                                                                          1 - root.contentTransparency)
-        property color colSurfaceContainerHighestHover: root.mix(root.m3colors.m3surfaceContainerHighest,
-                                                                 root.m3colors.m3onSurface, 0.95)
-        property color colSurfaceContainerHighestActive: root.mix(root.m3colors.m3surfaceContainerHighest,
-                                                                  root.m3colors.m3onSurface, 0.85)
+        property color colBackgroundSurfaceContainer: root.transparentize(root.m3colors.m3surfaceContainer, 1 - root.backgroundOpacity * (1 - root.backgroundTransparency))
+        property color colSurfaceContainerLow: root.solveOverlayColor(root.m3colors.m3background, root.m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
+        property color colSurfaceContainer: root.solveOverlayColor(root.m3colors.m3surfaceContainerLow, root.m3colors.m3surfaceContainer, 1 - root.contentTransparency)
+        property color colSurfaceContainerHigh: root.solveOverlayColor(root.m3colors.m3surfaceContainer, root.m3colors.m3surfaceContainerHigh, 1 - root.contentTransparency)
+        property color colSurfaceContainerHighest: root.solveOverlayColor(root.m3colors.m3surfaceContainerHigh, root.m3colors.m3surfaceContainerHighest, 1 - root.contentTransparency)
+        property color colSurfaceContainerHighestHover: root.mix(root.m3colors.m3surfaceContainerHighest, root.m3colors.m3onSurface, 0.95)
+        property color colSurfaceContainerHighestActive: root.mix(root.m3colors.m3surfaceContainerHighest, root.m3colors.m3onSurface, 0.85)
         property color colOnSurface: root.m3colors.m3onSurface
         property color colOnSurfaceVariant: root.m3colors.m3onSurfaceVariant
         property color colInversePrimary: root.m3colors.m3inversePrimary
@@ -283,30 +249,35 @@ Singleton {
         property color colErrorContainerActive: root.mix(colErrorContainer, colOnErrorContainer, 0.70)
     }
 
-    animationCurves: Animations.curves
-    animation: Animations.animation
-
     interaction: QtObject {
         readonly property int rippleDuration: 700
         readonly property real rippleOpacity: 0.22
-        readonly property int stateLayerTransitionDuration: Animations.durations.expressiveFastEffects
+        readonly property int stateLayerTransitionDuration: 150
+        // D0 state-layer contract (M3 / caelestia tokens): hover 8%, focus
+        // 10%, press 10% (was 0.12, aligned 2026-11-21), drag 16%, selected
+        // 10%.
         readonly property real hoverStateLayerOpacity: 0.08
         readonly property real focusStateLayerOpacity: 0.10
-        readonly property real pressedStateLayerOpacity: 0.12
+        readonly property real pressedStateLayerOpacity: 0.10
+        readonly property real dragStateLayerOpacity: 0.16
         readonly property real selectedStateLayerOpacity: 0.10
         readonly property int rippleEasing: Easing.OutCubic
     }
 
     rounding: QtObject {
-        property int extraSmall: 4
-        property int small: 12
-        property int medium: 16
-        property int normal: 17
-        property int large: 23
-        property int extraLarge: 28
-        property int veryLarge: 30
-        property int extraLargeIncreased: 32
+        property int unsharpen: Math.round(2 * root.cornerRadiusScale)
+        property int extraSmall: Math.round(4 * root.cornerRadiusScale)
+        property int unsharpenmore: Math.round(6 * root.cornerRadiusScale)
+        property int small: Math.round(12 * root.cornerRadiusScale)
+        property int medium: Math.round(16 * root.cornerRadiusScale)
+        property int normal: Math.round(17 * root.cornerRadiusScale)
+        property int large: Math.round(23 * root.cornerRadiusScale)
+        property int extraLarge: Math.round(28 * root.cornerRadiusScale)
+        property int veryLarge: Math.round(30 * root.cornerRadiusScale)
+        property int extraLargeIncreased: Math.round(32 * root.cornerRadiusScale)
         property int full: 9999
+        property int windowRounding: Math.round(18 * root.cornerRadiusScale)
+        property int screenRounding: Math.round(23 * root.cornerRadiusScale)
     }
 
     spacing: QtObject {
@@ -325,5 +296,39 @@ Singleton {
         property real activeOpacity: 0.5
         property real inactiveOpacity: 0
         property color thumbColor: root.colors.colOnSurfaceVariant
+    }
+
+    property real barThickness: 36
+    // B9.4: the vertical bar has its own thickness. end4 ships a reference of
+    // 46 but the roadmap (B-2) keeps it user-adjustable, so this is a real
+    // user value, not a frozen constant.
+    property real verticalBarThickness: 36
+    // Style-dependent height bonus injected by PersonalizationConfig. end4
+    // derives barHeight from the corner style (Float adds the outer gap on
+    // both edges, Material hug/Panel add 4 for the round decorators); keeping
+    // that derivation out of commons preserves the layer rule while every
+    // widget still reads one evaluated barHeight.
+    property real barStyleBoost: 0
+    // iNiR's components size popups and bar gaps with this factor. Nyxuri has no
+    // user-facing typography scale (the M3 tokens are fixed), so the ported
+    // sources get a neutral 1.0 instead of the undefined property that used to
+    // poison every `6 * fontSizeScale` gap into NaN.
+    readonly property real fontSizeScale: 1
+
+    readonly property QtObject sizes: QtObject {
+        readonly property real baseBarHeight: root.barThickness > 0 ? root.barThickness : 36
+        readonly property real barHeight: baseBarHeight + (root.barStyleBoost > 0 ? root.barStyleBoost : 0)
+        readonly property real baseVerticalBarWidth: root.verticalBarThickness > 0 ? root.verticalBarThickness : 36
+        readonly property real verticalBarWidth: baseVerticalBarWidth + (root.barStyleBoost > 0 ? root.barStyleBoost : 0)
+        readonly property real elevationMargin: 10
+        readonly property real spacingSmall: 6
+        readonly property real spacingLarge: 12
+        readonly property real hyprlandGapsOut: 5
+        // end4-pC bar baseline, not the icon token ladder: upstream used
+        // 19px cluster glyphs / 17px util glyphs. The M3 icon tokens
+        // (20/24/32/48) overshoot the 26px util slots these feed.
+        readonly property int barIconSize: 19
+        readonly property int barUtilIconSize: 17
+        readonly property int barPowerButtonSize: 32
     }
 }

@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import qs.commons
 import qs.ui
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 RippleButton {
     id: root
@@ -29,9 +31,9 @@ RippleButton {
             anchors.centerIn: parent
             spacing: 2
 
-            Text {
+            StyledText {
                 visible: root.count > 1
-                text: root.count
+                text: root.count > 20 ? "20+" : root.count
                 font.family: Fonts.numeric
                 font.pixelSize: root.fontSize
                 font.weight: Font.Medium
@@ -40,16 +42,16 @@ RippleButton {
 
             Text {
                 text: "keyboard_arrow_down"
+                renderType: Fonts.renderType === Text.CurveRendering ? Text.CurveRendering : Text.QtRendering
+                font.hintingPreference: Font.PreferNoHinting
                 font.family: Fonts.materialSymbolsRounded
-                font.pixelSize: 18
+                font.pixelSize: NexusStyle.icon.small
                 rotation: root.expanded ? 180 : 0
                 color: Appearance.colors.colOnLayer2
 
                 Behavior on rotation {
-                    NumberAnimation {
-                        duration: Appearance.animation.expressiveDefaultEffects.duration
-                        easing.type: Appearance.animation.expressiveDefaultEffects.type
-                        easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
+                    M3.SpatialAnim {
+                        speed: M3Motion.normal
                     }
                 }
             }

@@ -1,5 +1,4 @@
 import QtQuick
-import qs.app
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
@@ -7,19 +6,23 @@ import qs.commons
 import qs.ui
 import qs.services
 import qs.commons.i18n
+import "../../../commons/SidebarPolicy.js" as SidebarPolicy
+import "../common"
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 WidgetPanel {
     id: root
 
+    property string roleId: "quicksettings"
     property bool foreground: false
-    readonly property bool isActive: root.foreground && WidgetState.quickSettingsView === "network"
+    readonly property bool isActive: root.foreground && WidgetState.sidebarView(root.roleId) === "network"
     property bool scanLeaseAcquired: false
     property bool initialLoadAttempted: false
     property bool initialLoading: false
     property bool refreshLoading: false
     property var pendingForgetNetwork: null
-    readonly property bool networkUsable: NetworkService.available && NetworkService.wifiAvailable
-                                          && NetworkService.wifiEnabled
+    readonly property bool networkUsable: NetworkService.available && NetworkService.wifiAvailable && NetworkService.wifiEnabled
     readonly property var savedWifiProfiles: NetworkService.savedWifiProfiles
     readonly property var availableWifiNetworks: NetworkService.availableWifiNetworks
     readonly property bool linearLoading: NetworkService.busy && !refreshLoading
@@ -135,7 +138,7 @@ WidgetPanel {
     icon: "wifi"
     showBackButton: true
     backAction: () => {
-        return WidgetState.quickSettingsView = "settings";
+        return WidgetState.setSidebarView(root.roleId, SidebarPolicy.defaultView(root.roleId));
     }
     onIsActiveChanged: updateScanLease()
     onAvailableWifiNetworksChanged: {
@@ -197,16 +200,19 @@ WidgetPanel {
             Material.accent: Appearance.colors.colPrimary
 
             Behavior on Layout.preferredHeight {
-                ElementMoveAnimation {}
+                M3.SpatialAnim {}
             }
 
             Behavior on opacity {
-                ElementMoveAnimation {}
+                M3.EffectsAnim {}
             }
         }
 
         SidebarFlickable {
             id: sidebarScroll
+            maskCornerRadius: 20
+            maskTopCorners: true
+            maskBottomCorners: true
             refreshEnabled: root.isActive && root.networkUsable && !NetworkService.busy
             refreshing: root.refreshLoading
             onRefreshRequested: root.requestRefresh()
@@ -229,31 +235,26 @@ WidgetPanel {
 
                     SettingsRow {
                         Layout.fillWidth: true
-                        iconName: NetworkService.activeNetwork && NetworkService.activeNetwork.type
-                                  === "wired" ? "lan" : NetworkService.wifiConnected ? "wifi" : "wifi_off"
-                        title: NetworkService.activeNetwork ? NetworkService.activeConnection : I18n.tr(
-                                                                  "Not connected")
+                        iconName: NetworkService.wifiIconName("lan")
+                        title: NetworkService.activeNetwork ? NetworkService.activeConnection : I18n.tr("Not connected")
                         supportingText: root.connectivityText()
                         highlighted: NetworkService.connected
 
                         trailing: RowLayout {
                             spacing: Appearance.spacing.xSmall
 
-                            Text {
+                            StyledText {
                                 visible: NetworkService.wifiConnected
                                 text: NetworkService.signalStrength + "%"
                                 color: Appearance.colors.colOnLayer1
                                 font.family: Fonts.numeric
-                                font.pixelSize: 12
+                                font.pixelSize: NexusStyle.font.bodySmall
                             }
 
                             MaterialSymbol {
-                                text: NetworkService.internetAvailable ? "language" :
-                                                                         NetworkService.captivePortal
-                                                                         ? "captive_portal" : "public_off"
+                                text: NetworkService.internetAvailable ? "language" : NetworkService.captivePortal ? "captive_portal" : "public_off"
                                 iconSize: 19
-                                color: NetworkService.internetAvailable ? Appearance.colors.colPrimary :
-                                                                          Appearance.colors.colOnLayer1
+                                color: NetworkService.internetAvailable ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                             }
                         }
                     }
@@ -298,11 +299,7 @@ WidgetPanel {
                             title: modelData.name
                             iconName: "lan"
                             highlighted: modelData.connected
-                            supportingText: !modelData.hasLink ? I18n.tr("Network cable unplugged") :
-                                                                 modelData.linkSpeed > 0 ? I18n.tr(
-                                                                                               "%1 Mbps").arg(
-                                                                                               modelData.linkSpeed) :
-                                                                                           ""
+                            supportingText: !modelData.hasLink ? I18n.tr("Network cable unplugged") : modelData.linkSpeed > 0 ? I18n.tr("%1 Mbps").arg(modelData.linkSpeed) : ""
                             trailing: ActionButton {
                                 text: modelData.connected ? I18n.tr("Disconnect") : I18n.tr("Connect")
                                 enabled: modelData.hasLink && !NetworkService.busy
@@ -338,8 +335,7 @@ WidgetPanel {
                     SettingsRow {
                         Layout.fillWidth: true
                         title: I18n.tr("Security")
-                        supportingText: NetworkService.activeWifi && NetworkService.activeWifi.isSecure
-                                        ? I18n.tr("Protected network") : I18n.tr("Open network")
+                        supportingText: NetworkService.activeWifi && NetworkService.activeWifi.isSecure ? I18n.tr("Protected network") : I18n.tr("Open network")
                     }
                     SettingsRow {
                         Layout.fillWidth: true
@@ -405,21 +401,21 @@ WidgetPanel {
                                 accessibleName: I18n.tr("Searching for available networks")
                             }
 
-                            Text {
+                            StyledText {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: I18n.tr("Searching for available networks")
                                 color: Appearance.colors.colOnLayer1
                                 font.family: Fonts.ui
-                                font.pixelSize: 12
+                                font.pixelSize: NexusStyle.font.bodySmall
                             }
                         }
 
                         Behavior on Layout.preferredHeight {
-                            ElementMoveAnimation {}
+                            M3.SpatialAnim {}
                         }
 
                         Behavior on opacity {
-                            ElementMoveAnimation {}
+                            M3.EffectsAnim {}
                         }
                     }
 
@@ -440,8 +436,7 @@ WidgetPanel {
 
                     SettingsRow {
                         Layout.fillWidth: true
-                        visible: !root.initialLoading && !root.refreshLoading
-                                 && NetworkService.availableWifiNetworks.length === 0
+                        visible: !root.initialLoading && !root.refreshLoading && NetworkService.availableWifiNetworks.length === 0
                         iconName: "search_off"
                         title: I18n.tr("No available networks found")
                     }
@@ -464,9 +459,7 @@ WidgetPanel {
         x: Math.round((root.width - width) / 2)
         y: Math.round((root.height - height) / 2)
         dialogTitle: I18n.tr("Forget network")
-        messageText: root.pendingForgetNetwork ? I18n.tr(
-                                                     "This will delete the saved connection for “%1”.").arg(
-                                                     root.forgetTargetLabel(root.pendingForgetNetwork)) : ""
+        messageText: root.pendingForgetNetwork ? I18n.tr("This will delete the saved connection for “%1”.").arg(root.forgetTargetLabel(root.pendingForgetNetwork)) : ""
 
         actionsComponent: Component {
             RowLayout {
@@ -519,8 +512,7 @@ WidgetPanel {
         StyledSwitch {
             scale: 0.8
             checked: NetworkService.wifiEnabled
-            enabled: NetworkService.available && NetworkService.wifiAvailable
-                     && NetworkService.wifiHardwareEnabled && !NetworkService.busy
+            enabled: NetworkService.available && NetworkService.wifiAvailable && NetworkService.wifiHardwareEnabled && !NetworkService.busy
             Accessible.name: I18n.tr("Wi-Fi switch")
             onToggled: NetworkService.setWifiEnabled(checked)
         }
@@ -530,8 +522,7 @@ WidgetPanel {
         id: profileRoot
 
         required property var profile
-        readonly property bool targetBusy: NetworkService.connectTargetUuid.length > 0
-                                           && NetworkService.connectTargetUuid === String(profile.uuid || "")
+        readonly property bool targetBusy: NetworkService.connectTargetUuid.length > 0 && NetworkService.connectTargetUuid === String(profile.uuid || "")
 
         implicitHeight: 64
         radius: Appearance.rounding.normal
@@ -539,9 +530,7 @@ WidgetPanel {
 
         SettingsRow {
             anchors.fill: parent
-            iconName: profile.strength > 75 ? "signal_wifi_4_bar" : profile.strength > 50
-                                              ? "network_wifi_3_bar" : profile.strength > 25
-                                                ? "network_wifi_2_bar" : "signal_wifi_0_bar"
+            iconName: NetworkService.wifiStrengthIcon(profile.strength)
             title: profile.name || profile.ssid
             supportingText: root.savedProfileDetails(profile)
             interactive: !NetworkService.busy
@@ -603,10 +592,8 @@ WidgetPanel {
         readonly property bool networkSecure: !!wifiNetwork.isSecure
         readonly property bool networkKnown: !!wifiNetwork.known
         readonly property bool networkAskingPassword: !!wifiNetwork.askingPassword
-        readonly property bool targetBusy: NetworkService.wifiConnectTarget
-                                           && NetworkService.wifiConnectTarget.ssid === wifiNetwork.ssid
-        readonly property real promptHeight: networkAskingPassword ? passwordContent.implicitHeight
-                                                                     + Appearance.spacing.medium : 0
+        readonly property bool targetBusy: NetworkService.wifiConnectTarget && NetworkService.wifiConnectTarget.ssid === wifiNetwork.ssid
+        readonly property real promptHeight: networkAskingPassword ? passwordContent.implicitHeight + Appearance.spacing.medium : 0
 
         function submitPassword() {
             const password = passwordField.text;
@@ -634,15 +621,9 @@ WidgetPanel {
 
         SettingsRow {
             height: 64
-            iconName: wifiNetwork.strength > 75 ? "signal_wifi_4_bar" : wifiNetwork.strength > 50
-                                                  ? "network_wifi_3_bar" : wifiNetwork.strength > 25
-                                                    ? "network_wifi_2_bar" : "signal_wifi_0_bar"
+            iconName: NetworkService.wifiStrengthIcon(wifiNetwork.strength)
             title: wifiNetwork.ssid
-            supportingText: networkActive ? I18n.tr("Connected · ") + wifiNetwork.strength + "%" : (
-                                                networkKnown ? I18n.tr("Saved · ") : "") + (networkSecure
-                                                                                            ? wifiNetwork.security :
-                                                                                              I18n.tr("Open network"))
-                                            + " · " + wifiNetwork.strength + "%"
+            supportingText: networkActive ? I18n.tr("Connected · ") + wifiNetwork.strength + "%" : (networkKnown ? I18n.tr("Saved · ") : "") + (networkSecure ? wifiNetwork.security : I18n.tr("Open network")) + " · " + wifiNetwork.strength + "%"
             interactive: !NetworkService.busy && !networkAskingPassword
             highlighted: networkActive
             onClicked: NetworkService.connectToWifiNetwork(itemRoot.wifiNetwork)
@@ -757,8 +738,7 @@ WidgetPanel {
                             iconName: itemRoot.showPassword ? "visibility_off" : "visibility"
                             iconSize: 20
                             iconColor: Appearance.colors.colOnLayer1
-                            accessibleName: itemRoot.showPassword ? I18n.tr("Hide password") : I18n.tr(
-                                                                        "Show password")
+                            accessibleName: itemRoot.showPassword ? I18n.tr("Hide password") : I18n.tr("Show password")
                             hoverStateLayerColor: Appearance.colors.colLayer1Hover
                             pressedStateLayerColor: Appearance.colors.colLayer1Active
                             onClicked: itemRoot.showPassword = !itemRoot.showPassword
@@ -788,21 +768,21 @@ WidgetPanel {
             }
 
             Behavior on height {
-                ElementMoveAnimation {}
+                M3.SpatialAnim {}
             }
 
             Behavior on opacity {
-                ElementMoveAnimation {}
+                M3.EffectsAnim {}
             }
         }
 
         Behavior on height {
-            ElementMoveAnimation {}
+            M3.SpatialAnim {}
         }
 
         Behavior on color {
-            ColorAnimation {
-                duration: Appearance.animation.expressiveFastEffects.duration
+            M3.ColorAnim {
+                speed: M3Motion.fast
             }
         }
     }

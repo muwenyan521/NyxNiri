@@ -3,9 +3,10 @@ import Quickshell
 import Quickshell.Wayland
 import qs.commons
 import qs.services
+import qs.services.cards
 import qs.ui
 import qs.commons.cards
-import "../wallpaper"
+import "../../commons/WallpaperSource.js" as WallpaperSource
 import "./DesktopCardLayout.js" as DesktopCardLayout
 import "../../commons/cards/SystemCardPlacement.js" as Placement
 
@@ -18,8 +19,7 @@ Variants {
 
         function release(requestKey) {
         }
-        function request(requestKey, generation, sourcePath, canvasWidth, canvasHeight, fillMode, imageWidth,
-                         imageHeight) {
+        function request(requestKey, generation, sourcePath, canvasWidth, canvasHeight, fillMode, imageWidth, imageHeight) {
             Qt.callLater(() => {
                 const res = {
                     valid: true,
@@ -51,7 +51,7 @@ Variants {
         // Read the cache from a binding.  sceneFor() mutates the cache, so
         // calling it from this binding creates a self-invalidating binding
         // loop and can leave the canvas with a null/one-pixel scene.
-        readonly property var scene: WallpaperSceneService.scenes[window.screenKey] || null
+        readonly property var scene: (ActionGateway.sceneHost && ActionGateway.sceneHost.scenes) ? (ActionGateway.sceneHost.scenes[window.screenKey] || null) : null
         readonly property var screenNames: cardCanvas.screenNames
         readonly property var desktopIds: {
             // Read the state property directly so this binding is
@@ -70,13 +70,10 @@ Variants {
         property string layoutRequestReason: ""
         property string layoutPriorityId: ""
         readonly property string analysisRequestKey: "desktop-cards:" + String(modelData.name)
-        readonly property bool ownsPresentationDrag: SystemCardDragSession.presentationActive
-                                                     && SystemCardDragSession.screenName === window.screenKey
+        readonly property bool ownsPresentationDrag: SystemCardDragSession.presentationActive && SystemCardDragSession.screenName === window.screenKey
 
         function requestAnalysis() {
-            if (!window.scene || window.analysisKey === "" || !SystemCardService.isWallpaperLayoutMode(
-                        window.layoutMode) || window.desktopIds.length === 0 ||
-                    !window.scene.analysisGeometryReady) {
+            if (!window.scene || window.analysisKey === "" || !SystemCardService.isWallpaperLayoutMode(window.layoutMode) || window.desktopIds.length === 0 || !window.scene.analysisGeometryReady) {
                 window.analysis = null;
                 window.requestedAnalysisKey = "";
                 wallpaperAnalyzer.release(window.analysisRequestKey);
@@ -89,13 +86,7 @@ Variants {
             window.analysis = null;
             window.requestedAnalysisKey = window.analysisKey;
             window.analysisGeneration += 1;
-            wallpaperAnalyzer.request(window.analysisRequestKey, window.analysisGeneration, (
-                                          WallpaperService.isImagePath(window.scene.sourcePath)
-                                          ? window.scene.sourcePath : ""), Math.round(
-                                          window.scene.canvasWidth), Math.round(window.scene.canvasHeight),
-                                      window.scene.panoramaSelected ? "panorama" : window.scene.fillModeName,
-                                      Math.round(window.scene.imagePixelWidth), Math.round(
-                                          window.scene.imagePixelHeight));
+            wallpaperAnalyzer.request(window.analysisRequestKey, window.analysisGeneration, (WallpaperSource.isImage(window.scene.sourcePath) ? window.scene.sourcePath : ""), Math.round(window.scene.canvasWidth), Math.round(window.scene.canvasHeight), window.scene.panoramaSelected ? "panorama" : window.scene.fillModeName, Math.round(window.scene.imagePixelWidth), Math.round(window.scene.imagePixelHeight));
         }
 
         function scheduleDesktopLayout(reason, priorityId) {
@@ -116,8 +107,7 @@ Variants {
         }
 
         function layoutBlocked() {
-            return !cardCanvas.allActiveCardsPresented || cardCanvas.screenTransitionActive
-                    || cardCanvas.anyCardDragging || SystemCardDragSession.visualHandoffPending;
+            return !cardCanvas.allActiveCardsPresented || cardCanvas.screenTransitionActive || cardCanvas.anyCardDragging || SystemCardDragSession.visualHandoffPending;
         }
 
         function normalizedScreenPlacements(rects) {
@@ -187,20 +177,19 @@ Variants {
 
                 const size = SystemCardService.cardSize(id);
                 result.push({
-                                "id": id,
-                                "width": size.width,
-                                "height": size.height,
-                                "xNorm": state.desktop[coordinateSpace].xNorm,
-                                "yNorm": state.desktop[coordinateSpace].yNorm
-                            });
+                    "id": id,
+                    "width": size.width,
+                    "height": size.height,
+                    "xNorm": state.desktop[coordinateSpace].xNorm,
+                    "yNorm": state.desktop[coordinateSpace].yNorm
+                });
             });
             return result;
         }
 
         function runWallpaperLayout() {
             const mode = SystemCardService.globalDesktopLayoutMode;
-            if (!window.scene || window.desktopIds.length === 0 || !SystemCardService.isWallpaperLayoutMode(
-                        mode) || !window.analysis)
+            if (!window.scene || window.desktopIds.length === 0 || !SystemCardService.isWallpaperLayoutMode(mode) || !window.analysis)
                 return;
 
             // Do not let a cached analysis result move a newly transferred
@@ -209,8 +198,7 @@ Variants {
             if (window.layoutBlocked())
                 return;
 
-            const placements = DesktopCardLayout.solve(window.cardDescriptors(), window.scene.canvasWidth,
-                                                       window.scene.canvasHeight, window.analysis, mode);
+            const placements = DesktopCardLayout.solve(window.cardDescriptors(), window.scene.canvasWidth, window.scene.canvasHeight, window.analysis, mode);
             if (!DesktopCardLayout.hasNoOverlap(placements, 0))
                 console.warn("[DesktopCards] wallpaper solver produced overlap", mode, window.screenKey);
 
@@ -220,12 +208,10 @@ Variants {
 
         function runScreenLayout() {
             const mode = SystemCardService.globalDesktopLayoutMode;
-            if (!SystemCardService.isScreenLayoutMode(mode) || window.desktopIds.length === 0 || window.layoutBlocked(
-                        ))
+            if (!SystemCardService.isScreenLayoutMode(mode) || window.desktopIds.length === 0 || window.layoutBlocked())
                 return;
 
-            const placements = DesktopCardLayout.solveScreen(window.cardDescriptors("screen"), window.width,
-                                                             window.height, mode);
+            const placements = DesktopCardLayout.solveScreen(window.cardDescriptors("screen"), window.width, window.height, mode);
             if (placements.length === 0)
                 return;
 
@@ -275,12 +261,12 @@ Variants {
             window.scheduleDesktopLayout("mode-changed");
         }
         Component.onCompleted: {
-            WallpaperSceneService.sceneFor(window.screenKey);
+            if (ActionGateway.sceneHost && ActionGateway.sceneHost.sceneFor)
+                ActionGateway.sceneHost.sceneFor(window.screenKey);
             DesktopPresentationService.registerHost(window.screenKey, viewport);
             Qt.callLater(function () {
                 window.lastLayoutMode = window.layoutMode;
-                if (SystemCardService.isFreeLayoutMode(window.layoutMode)
-                        || SystemCardService.isScreenLayoutMode(window.layoutMode))
+                if (SystemCardService.isFreeLayoutMode(window.layoutMode) || SystemCardService.isScreenLayoutMode(window.layoutMode))
                     cardCanvas.promoteCardsToScreen();
 
                 window.scheduleDesktopLayout("host-ready");
@@ -320,13 +306,8 @@ Variants {
         CompositorBlurRegion {
             targetWindow: window
             backgroundItem: cardCanvas.inputSlot0
-            additionalBackgroundItems: [cardCanvas.inputSlot1, cardCanvas.inputSlot2, cardCanvas.inputSlot3,
-                cardCanvas.inputSlot4, cardCanvas.inputSlot5, cardCanvas.inputSlot6, cardCanvas.inputSlot7,
-                cardCanvas.inputSlot8, cardCanvas.inputSlot9, cardCanvas.inputSlot10, presentationGhost]
-            subtractedBackgroundItems: cardCanvas.systemCardBlurExclusionItems.concat(
-                                           window.ownsPresentationDrag
-                                           && SystemCardService.cardExcludesHostBlur(
-                                               SystemCardDragSession.tileId) ? [presentationGhost] : [])
+            additionalBackgroundItems: [cardCanvas.inputSlot1, cardCanvas.inputSlot2, cardCanvas.inputSlot3, cardCanvas.inputSlot4, cardCanvas.inputSlot5, cardCanvas.inputSlot6, cardCanvas.inputSlot7, cardCanvas.inputSlot8, cardCanvas.inputSlot9, cardCanvas.inputSlot10, presentationGhost]
+            subtractedBackgroundItems: cardCanvas.systemCardBlurExclusionItems.concat(window.ownsPresentationDrag && SystemCardService.cardExcludesHostBlur(SystemCardDragSession.tileId) ? [presentationGhost] : [])
             radius: Appearance.rounding.extraLarge
         }
 
@@ -386,13 +367,10 @@ Variants {
                     return;
 
                 window.analysis = result || ({
-                                                 "valid": false
-                                             });
+                        "valid": false
+                    });
                 if (!result || !result.valid) {
-                    console.warn("[DesktopCards] analysis failed path=" + String(window.scene
-                                                                                 ? window.scene.sourcePath :
-                                                                                   "") + " reason=" + String(
-                                     result ? result.errorString : "no-result"));
+                    console.warn("[DesktopCards] analysis failed path=" + String(window.scene ? window.scene.sourcePath : "") + " reason=" + String(result ? result.errorString : "no-result"));
                     // The solver treats an invalid analysis as a uniform
                     // busy map and still supplies a deterministic,
                     // collision-free wallpaper placement. Analysis failure

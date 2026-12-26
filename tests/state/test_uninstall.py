@@ -8,9 +8,6 @@ legacy ownership record cleanup).
 
 import importlib.util
 import json
-import os
-import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -44,21 +41,21 @@ class TestUninstallPluginVisibility(unittest.TestCase):
         self._ctx.__exit__()
 
     def _stage_enabled(self, uid: str):
-        from nyxuri.kernel import ledger
+        from nyxuri.state import store
         dest = self.env.config_dir / uid
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "marker.conf").write_text("x", encoding="utf-8")
-        ledger.set_plugin(uid, state="enabled", files={}, vault=None)
+        store.set_plugin(uid, state="enabled", files={}, vault=None)
 
     def test_only_enabled_units_are_switched_off(self):
-        from nyxuri.state.uninstall import uninstall_nyxuri
+        from nyxuri.host.uninstall import uninstall_nyxuri
         self._stage_enabled("fish")
 
         off = MagicMock(return_value=[])
         with patch("sys.stdin.isatty", return_value=False), patch("builtins.print"), \
-             patch("nyxuri.state.uninstall.copy_path"), patch("nyxuri.state.uninstall.remove_path"), \
-             patch("nyxuri.state.uninstall.get_pics_dir", return_value=self.env.home / "Pictures"), \
-             patch("nyxuri.kernel.transaction.plugin_off", side_effect=off):
+             patch("nyxuri.host.uninstall.copy_path"), patch("nyxuri.host.uninstall.remove_path"), \
+             patch("nyxuri.host.uninstall.get_pics_dir", return_value=self.env.home / "Pictures"), \
+             patch("nyxuri.deploy.engine.plugin_off", side_effect=off):
             result = uninstall_nyxuri("")
 
         self.assertTrue(result)
@@ -67,13 +64,13 @@ class TestUninstallPluginVisibility(unittest.TestCase):
         self.assertEqual([c.args[0] for c in off.call_args_list], ["fish"])
 
     def test_unit_off_failure_propagates(self):
-        from nyxuri.state.uninstall import uninstall_nyxuri
+        from nyxuri.host.uninstall import uninstall_nyxuri
         self._stage_enabled("greeter")
 
         with patch("sys.stdin.isatty", return_value=False), patch("builtins.print"), \
-             patch("nyxuri.state.uninstall.copy_path"), patch("nyxuri.state.uninstall.remove_path"), \
-             patch("nyxuri.state.uninstall.get_pics_dir", return_value=self.env.home / "Pictures"), \
-             patch("nyxuri.kernel.transaction.plugin_off",
+             patch("nyxuri.host.uninstall.copy_path"), patch("nyxuri.host.uninstall.remove_path"), \
+             patch("nyxuri.host.uninstall.get_pics_dir", return_value=self.env.home / "Pictures"), \
+             patch("nyxuri.deploy.engine.plugin_off",
                    return_value=[MagicMock(ok=False, plugin="greeter", detail="boom")]):
             result = uninstall_nyxuri("")
 
@@ -94,12 +91,12 @@ class TestUninstallExecutionOrder(unittest.TestCase):
         self._ctx.__exit__()
 
     def test_unit_off_runs_before_state_dir_deleted(self):
-        from nyxuri.state.uninstall import uninstall_nyxuri
-        from nyxuri.kernel import ledger
+        from nyxuri.host.uninstall import uninstall_nyxuri
+        from nyxuri.state import store
 
         dest = self.env.config_dir / "fish"
         dest.mkdir(parents=True, exist_ok=True)
-        ledger.set_plugin("fish", state="enabled", files={}, vault=None)
+        store.set_plugin("fish", state="enabled", files={}, vault=None)
 
         state_at_off = {}
 
@@ -108,16 +105,15 @@ class TestUninstallExecutionOrder(unittest.TestCase):
             return []
 
         with patch("sys.stdin.isatty", return_value=False), patch("builtins.print"), \
-             patch("nyxuri.state.uninstall.copy_path"), \
-             patch("nyxuri.state.uninstall.get_pics_dir", return_value=self.env.home / "Pictures"), \
-             patch("nyxuri.kernel.transaction.plugin_off", side_effect=off_side):
+             patch("nyxuri.host.uninstall.copy_path"), \
+             patch("nyxuri.host.uninstall.get_pics_dir", return_value=self.env.home / "Pictures"), \
+             patch("nyxuri.deploy.engine.plugin_off", side_effect=off_side):
             uninstall_nyxuri("")
 
         self.assertTrue(state_at_off.get("exists"), "state_dir must outlive plugin offs")
 
 
 class TestUninstallArchiveGlob(unittest.TestCase):
-    """Gap #1: NyxNiri_archive_* dirs are cleaned when 'archives' selected."""
 
     def setUp(self):
         self._ctx = TempEnv()
@@ -128,8 +124,8 @@ class TestUninstallArchiveGlob(unittest.TestCase):
         self._ctx.__exit__()
 
     def test_old_archives_cleaned_new_archive_preserved(self):
-        from nyxuri.state.uninstall import uninstall_nyxuri
-        from nyxuri.core import PROJECT_NAME
+        from nyxuri.host.uninstall import uninstall_nyxuri
+        from nyxuri.system.env import PROJECT_NAME
 
         old = self.env.config_dir / f"{PROJECT_NAME}_archive_20250101_000000"
         old.mkdir(parents=True)
@@ -139,7 +135,7 @@ class TestUninstallArchiveGlob(unittest.TestCase):
         (self.env.config_dir / "niri" / "config.kdl").write_text("current")
 
         with patch("sys.stdin.isatty", return_value=True), patch("builtins.print"), \
-             patch("nyxuri.state.uninstall.CheckboxList") as checklist:
+             patch("nyxuri.host.uninstall.CheckboxList") as checklist:
             checklist.return_value.run.return_value = ["configs", "archives"]
             uninstall_nyxuri("")
 
@@ -160,7 +156,7 @@ class TestUninstallHookPreservation(unittest.TestCase):
         self._ctx.__exit__()
 
     def test_standard_uninstall_keeps_hooks_but_purge_removes_them(self):
-        from nyxuri.state.uninstall import uninstall_nyxuri
+        from nyxuri.host.uninstall import uninstall_nyxuri
 
         hook = self.env.nyx_dir / "hooks" / "keep.sh"
         hook.parent.mkdir(parents=True)
@@ -196,7 +192,7 @@ class TestFisherHookLockfile(unittest.TestCase):
     def test_install_rejects_mutable_lock_before_running_fish(self):
         self._write_lockfile("jorgebucaran/fisher@main\n")
         with patch.object(self.hook.shutil, "which", return_value="/usr/bin/fish"), \
-             patch.object(self.hook, "fetch_raw_with_fallback") as fetch, \
+             patch.object(self.hook, "fetch_raw") as fetch, \
              patch.object(self.hook.subprocess, "run") as run, \
              patch("builtins.print"):
             self.assertNotEqual(self.hook.main(), 0)
@@ -219,7 +215,7 @@ class TestFisherHookLockfile(unittest.TestCase):
             return MagicMock(returncode=0)
 
         with patch.object(self.hook.shutil, "which", return_value="/usr/bin/fish"), \
-             patch.object(self.hook, "fetch_raw_with_fallback", return_value=True) as fetch, \
+             patch.object(self.hook, "fetch_raw", return_value=True) as fetch, \
              patch.object(self.hook.subprocess, "run", side_effect=fake_run), \
              patch("builtins.print"):
             self.assertEqual(self.hook.main(), 0)
@@ -241,7 +237,7 @@ class TestFisherHookLockfile(unittest.TestCase):
         fisher_file.write_text("user fisher", encoding="utf-8")
 
         with patch.object(self.hook.shutil, "which", return_value="/usr/bin/fish"), \
-             patch.object(self.hook, "fetch_raw_with_fallback") as fetch, \
+             patch.object(self.hook, "fetch_raw") as fetch, \
              patch.object(self.hook.subprocess, "run") as run, \
              patch("builtins.print"):
             self.assertNotEqual(self.hook.main(), 0)
@@ -261,10 +257,65 @@ class TestFisherHookLockfile(unittest.TestCase):
         )
 
         with patch.object(self.hook.shutil, "which", return_value="/usr/bin/fish"), \
-             patch.object(self.hook, "fetch_raw_with_fallback", return_value=True), \
+             patch.object(self.hook, "fetch_raw", return_value=True), \
              patch.object(self.hook.subprocess, "run", return_value=MagicMock(returncode=0)), \
              patch("builtins.print"):
             self.assertEqual(self.hook.main(), 0)
+
+    def test_repair_partial_install_uses_staging_and_full_pins(self):
+        """Owned partial state (functions/ kept, completions/ & conf.d/ missing)
+        stages a full pinned install and overlays cleanly without wiping user files."""
+        self._write_lockfile("\n".join(self.hook.PLUGINS) + "\n")
+        (self.fish_dir / "functions" / "fisher.fish").write_text("owned", encoding="utf-8")
+        (self.fish_dir / "functions" / "_autopair_backspace.fish").write_text("stale", encoding="utf-8")
+        user_fn = self.fish_dir / "functions" / "my_custom.fish"
+        user_fn.write_text("user code", encoding="utf-8")
+        calls = []
+
+        def fake_run(cmd, *args, **kwargs):
+            calls.append(cmd)
+            stage_dir = Path(cmd[5])
+            for rel in self.hook.MARKER_FILES:
+                target = stage_dir / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(f"staged:{rel}", encoding="utf-8")
+            ap = stage_dir / "functions" / "_autopair_backspace.fish"
+            ap.write_text("fresh", encoding="utf-8")
+            return MagicMock(returncode=0)
+
+        with patch.object(self.hook.shutil, "which", return_value="/usr/bin/fish"), \
+             patch.object(self.hook, "_sha256", return_value=self.hook.BOOTSTRAP_SHA256), \
+             patch.object(self.hook, "fetch_raw", return_value=True), \
+             patch.object(self.hook.subprocess, "run", side_effect=fake_run), \
+             patch("builtins.print"):
+            self.assertEqual(self.hook.main(), 0)
+
+        self.assertEqual(calls[0][6:], list(self.hook.PLUGINS))
+        self.assertNotEqual(Path(calls[0][5]).resolve(), self.fish_dir.resolve())
+        for rel in self.hook.MARKER_FILES:
+            self.assertEqual((self.fish_dir / rel).read_text(encoding="utf-8"), f"staged:{rel}")
+        self.assertEqual(
+            (self.fish_dir / "functions" / "_autopair_backspace.fish").read_text(encoding="utf-8"),
+            "fresh",
+        )
+        self.assertEqual(user_fn.read_text(encoding="utf-8"), "user code")
+
+    def test_repair_failure_leaves_fish_dir_untouched(self):
+        """A failed staged repair must leave existing fish files untouched."""
+        self._write_lockfile("\n".join(self.hook.PLUGINS) + "\n")
+        existing = self.fish_dir / "functions" / "_autopair_backspace.fish"
+        (self.fish_dir / "functions" / "fisher.fish").write_text("owned", encoding="utf-8")
+        existing.write_text("original", encoding="utf-8")
+
+        with patch.object(self.hook.shutil, "which", return_value="/usr/bin/fish"), \
+             patch.object(self.hook, "_sha256", return_value=self.hook.BOOTSTRAP_SHA256), \
+             patch.object(self.hook, "fetch_raw", return_value=True), \
+             patch.object(self.hook.subprocess, "run", return_value=MagicMock(returncode=1)), \
+             patch("builtins.print"):
+            self.assertNotEqual(self.hook.main(), 0)
+
+        self.assertEqual(existing.read_text(encoding="utf-8"), "original")
+        self.assertFalse((self.fish_dir / "completions" / "fisher.fish").exists())
 
 
 class TestFisherHookLegacyCleanup(unittest.TestCase):

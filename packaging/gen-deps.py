@@ -36,15 +36,23 @@ ENGINE_DEPENDS = ["python"]
 
 # Runtime bases the shipped code directly spawns (optdepends: optional
 # functionality degrades with an explicit message when absent).
-# key-cli (Clavis upstream system monitor / Spotlight backend) is a known
-# gap — see shell/KNOWN-ISSUES.md; register here only after it is brought
-# in-repo or formally adopted.
 ENGINE_OPTDEPENDS = [
+    # T2 M3: the interactive panel is Textual — a soft dependency; bare
+    # `nyxuri` prints install guidance and stays on line-mode verbs without it.
+    ("python-textual", "interactive TUI panel"),
     ("quickshell", "Nyxuri Shell runtime"),
     # 31 shell QML files import Qt5Compat.GraphicalEffects unconditionally and
     # quickshell does not depend on it — a bare quickshell install alone would
     # render the Shell's surfaces without effects. (chroot namcap finding)
     ("qt6-5compat", "Nyxuri Shell visual effects"),
+    # Every Shell icon is a Material Symbols ligature drawn from the system
+    # font (ui/MaterialSymbol.qml); nothing is bundled, so without the font
+    # each icon renders as its name in plain text. (real-machine finding)
+    ("ttf-material-symbols-variable", "Nyxuri Shell icon font"),
+    # scripts/theme/generate-matugen-colors.sh spawns matugen for wallpaper
+    # palette extraction; `nyxuri doctor` already reports it as an optional
+    # dependency, the Shell falls back to builtin colors without it.
+    ("matugen", "Nyxuri Shell wallpaper color extraction"),
 ]
 
 
@@ -58,7 +66,7 @@ def compute_depends(repo_root: Path):
     """
     sys.path.insert(0, str(repo_root))
     from nyxuri.deploy.manifest import discover_manifest_apps
-    from nyxuri.core import AUR_DEPS, CORE_DEPS
+    from nyxuri.system.env import AUR_DEPS, CORE_DEPS
 
     depends = set(ENGINE_DEPENDS)
     optdepends = []

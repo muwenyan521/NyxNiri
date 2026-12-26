@@ -6,6 +6,8 @@ import ".."
 import qs.commons
 import qs.ui
 import qs.commons.i18n
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 FocusScope {
     id: root
@@ -46,7 +48,6 @@ FocusScope {
         anchors.fill: parent
         color: Appearance.colors.colLayer2
         radius: height / 2
-        clip: true
 
         RippleEffect {
             id: rippleEffect
@@ -84,10 +85,8 @@ FocusScope {
                         Material.accent: Appearance.colors.colSecondary
 
                         Behavior on opacity {
-                            NumberAnimation {
-                                duration: Appearance.animation.expressiveEffects.duration
-                                easing.type: Appearance.animation.expressiveEffects.type
-                                easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
+                            M3.EffectsAnim {
+                                speed: M3Motion.fast
                             }
                         }
                     }
@@ -97,16 +96,16 @@ FocusScope {
 
                         anchors.centerIn: parent
                         text: "lock"
+                        renderType: Fonts.renderType === Text.CurveRendering ? Text.CurveRendering : Text.NativeRendering
+                        font.hintingPreference: Font.PreferNoHinting
                         color: Appearance.colors.colOnSurface
                         font.family: Fonts.materialSymbolsRounded
-                        font.pixelSize: 24
+                        font.pixelSize: NexusStyle.icon.medium
                         opacity: root.busy ? 0 : 1
 
                         Behavior on opacity {
-                            NumberAnimation {
-                                duration: Appearance.animation.expressiveEffects.duration
-                                easing.type: Appearance.animation.expressiveEffects.type
-                                easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
+                            M3.EffectsAnim {
+                                speed: M3Motion.fast
                             }
                         }
                     }
@@ -155,27 +154,25 @@ FocusScope {
 
                     anchors.centerIn: parent
                     text: root.busy ? I18n.tr("Loading…") : I18n.tr("Enter password")
+                    renderType: Fonts.renderType
+                    font.hintingPreference: Fonts.hintingPreference
                     color: root.busy ? Appearance.colors.colSecondary : Appearance.colors.colOutline
                     font.family: Fonts.numeric
-                    font.pixelSize: 17
+                    font.pixelSize: NexusStyle.font.bodyLarge
                     opacity: root.hasText ? 0 : 1
                     scale: root.hasText ? 0.96 : 1
 
                     Behavior on opacity {
                         enabled: placeholder.animateOnNextShow
 
-                        NumberAnimation {
-                            duration: Appearance.animation.expressiveEffects.duration
-                            easing.type: Appearance.animation.expressiveEffects.type
-                            easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
+                        M3.EffectsAnim {
+                            speed: M3Motion.fast
                         }
                     }
 
                     Behavior on scale {
-                        NumberAnimation {
-                            duration: Appearance.animation.expressiveFastSpatial.duration
-                            easing.type: Appearance.animation.expressiveFastSpatial.type
-                            easing.bezierCurve: Appearance.animation.expressiveFastSpatial.bezierCurve
+                        M3.SpatialAnim {
+                            speed: M3Motion.fast
                         }
                     }
                 }
@@ -209,8 +206,7 @@ FocusScope {
                     }
 
                     anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: implicitWidth > parent.width ? -(implicitWidth
-                                                                                     - parent.width) / 2 : 0
+                    anchors.horizontalCenterOffset: implicitWidth > parent.width ? -(implicitWidth - parent.width) / 2 : 0
                     implicitWidth: fullWidth
                     implicitHeight: dotSize
                     orientation: ListView.Horizontal
@@ -221,10 +217,8 @@ FocusScope {
                     Behavior on implicitWidth {
                         id: implicitWidthBehavior
 
-                        NumberAnimation {
-                            duration: Appearance.animation.standard.duration
-                            easing.type: Appearance.animation.standard.type
-                            easing.bezierCurve: Appearance.animation.standard.bezierCurve
+                        M3.SpatialAnim {
+                            speed: M3Motion.normal
                         }
                     }
 
@@ -257,36 +251,28 @@ FocusScope {
                                 running: true
 
                                 ParallelAnimation {
-                                    NumberAnimation {
+                                    M3.EffectsAnim {
+                                        speed: M3Motion.fast
                                         target: characterShape
                                         property: "opacity"
                                         from: 0
                                         to: 1
-                                        duration: Appearance.animation.expressiveEffects.duration
-                                        easing.type: Appearance.animation.expressiveEffects.type
-                                        easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
                                     }
 
-                                    NumberAnimation {
+                                    M3.SpatialAnim {
+                                        speed: M3Motion.fast
                                         target: characterShape
                                         property: "scale"
                                         from: 0
                                         to: 1
-                                        duration: Appearance.animation.expressiveFastSpatial.duration
-                                        easing.type: Appearance.animation.expressiveFastSpatial.type
-                                        easing.bezierCurve:
-                                            Appearance.animation.expressiveFastSpatial.bezierCurve
                                     }
 
-                                    NumberAnimation {
+                                    M3.SpatialAnim {
+                                        speed: M3Motion.normal
                                         target: character
                                         property: "implicitWidth"
                                         from: dotsList.dotSize
                                         to: dotsList.dotSize * 1.3
-                                        duration: Appearance.animation.expressiveDefaultSpatial.duration
-                                        easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                                        easing.bezierCurve:
-                                            Appearance.animation.expressiveDefaultSpatial.bezierCurve
                                     }
 
                                     PropertyAction {
@@ -297,28 +283,22 @@ FocusScope {
                                 }
 
                                 PauseAnimation {
-                                    duration: Appearance.animation.expressiveEffects.duration * 0.9
+                                    duration: Math.round(M3Motion.effectsSpec(M3Motion.normal).duration * 0.9)
                                 }
 
                                 ParallelAnimation {
-                                    NumberAnimation {
+                                    M3.SpatialAnim {
+                                        speed: M3Motion.fast
                                         target: characterShape
                                         property: "scale"
                                         to: 2 / 3
-                                        duration: Appearance.animation.expressiveFastSpatial.duration
-                                        easing.type: Appearance.animation.expressiveFastSpatial.type
-                                        easing.bezierCurve:
-                                            Appearance.animation.expressiveFastSpatial.bezierCurve
                                     }
 
-                                    NumberAnimation {
+                                    M3.SpatialAnim {
+                                        speed: M3Motion.normal
                                         target: character
                                         property: "implicitWidth"
                                         to: dotsList.dotSize
-                                        duration: Appearance.animation.expressiveDefaultSpatial.duration
-                                        easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                                        easing.bezierCurve:
-                                            Appearance.animation.expressiveDefaultSpatial.bezierCurve
                                     }
 
                                     PropertyAction {
@@ -339,23 +319,18 @@ FocusScope {
                                 }
 
                                 ParallelAnimation {
-                                    NumberAnimation {
+                                    M3.EffectsAnim {
+                                        speed: M3Motion.fast
                                         target: characterShape
                                         property: "opacity"
                                         to: 0
-                                        duration: Appearance.animation.expressiveEffects.duration
-                                        easing.type: Appearance.animation.expressiveEffects.type
-                                        easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
                                     }
 
-                                    NumberAnimation {
+                                    M3.SpatialAnim {
+                                        speed: M3Motion.fast
                                         target: characterShape
                                         property: "scale"
                                         to: 0.5
-                                        duration: Appearance.animation.expressiveFastSpatial.duration
-                                        easing.type: Appearance.animation.expressiveFastSpatial.type
-                                        easing.bezierCurve:
-                                            Appearance.animation.expressiveFastSpatial.bezierCurve
                                     }
                                 }
 
@@ -367,10 +342,8 @@ FocusScope {
                             }
 
                             Behavior on color {
-                                ColorAnimation {
-                                    duration: Appearance.animation.expressiveSlowEffects.duration
-                                    easing.type: Appearance.animation.expressiveSlowEffects.type
-                                    easing.bezierCurve: Appearance.animation.expressiveSlowEffects.bezierCurve
+                                M3.ColorAnim {
+                                    speed: M3Motion.normal
                                 }
                             }
                         }
@@ -382,13 +355,10 @@ FocusScope {
                 id: enterButton
 
                 Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: implicitWidth + (root.enterPressed ? Metrics.lockOuterPadding * 2 :
-                                                                            root.hasText
-                                                                            ? Metrics.lockOuterPadding : 0)
+                Layout.preferredWidth: implicitWidth + (root.enterPressed ? Metrics.lockOuterPadding * 2 : root.hasText ? Metrics.lockOuterPadding : 0)
                 implicitWidth: enterIcon.implicitWidth + Metrics.lockOuterPadding * 2
                 implicitHeight: enterIcon.implicitHeight + Metrics.spacingM * 2
-                radius: root.hasText || root.enterPressed ? Metrics.cornerL : Math.min(implicitWidth,
-                                                                                       implicitHeight) / 2
+                radius: root.hasText || root.enterPressed ? Metrics.cornerL : Math.min(implicitWidth, implicitHeight) / 2
                 color: root.hasText ? Appearance.colors.colPrimary : Appearance.colors.colLayer3
 
                 Rectangle {
@@ -398,10 +368,8 @@ FocusScope {
                     opacity: root.enterPressed ? 0.2 : root.enterHovered ? 0.12 : 0
 
                     Behavior on opacity {
-                        NumberAnimation {
-                            duration: Appearance.animation.expressiveEffects.duration
-                            easing.type: Appearance.animation.expressiveEffects.type
-                            easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
+                        M3.EffectsAnim {
+                            speed: M3Motion.fast
                         }
                     }
                 }
@@ -411,33 +379,29 @@ FocusScope {
 
                     anchors.centerIn: parent
                     text: "arrow_forward"
+                    renderType: Fonts.renderType === Text.CurveRendering ? Text.CurveRendering : Text.NativeRendering
+                    font.hintingPreference: Font.PreferNoHinting
                     color: root.hasText ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurface
                     font.family: Fonts.materialSymbolsRounded
-                    font.pixelSize: 24
+                    font.pixelSize: NexusStyle.icon.medium
                     font.weight: 500
                 }
 
                 Behavior on Layout.preferredWidth {
-                    NumberAnimation {
-                        duration: Appearance.animation.expressiveFastSpatial.duration
-                        easing.type: Appearance.animation.expressiveFastSpatial.type
-                        easing.bezierCurve: Appearance.animation.expressiveFastSpatial.bezierCurve
+                    M3.SpatialAnim {
+                        speed: M3Motion.fast
                     }
                 }
 
                 Behavior on radius {
-                    NumberAnimation {
-                        duration: Appearance.animation.expressiveFastSpatial.duration
-                        easing.type: Appearance.animation.expressiveFastSpatial.type
-                        easing.bezierCurve: Appearance.animation.expressiveFastSpatial.bezierCurve
+                    M3.SpatialAnim {
+                        speed: M3Motion.fast
                     }
                 }
 
                 Behavior on color {
-                    ColorAnimation {
-                        duration: Appearance.animation.standard.duration
-                        easing.type: Appearance.animation.standard.type
-                        easing.bezierCurve: Appearance.animation.standard.bezierCurve
+                    M3.ColorAnim {
+                        speed: M3Motion.normal
                     }
                 }
             }

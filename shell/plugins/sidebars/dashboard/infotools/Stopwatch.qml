@@ -7,6 +7,8 @@ import qs.commons
 import qs.services
 import qs.ui
 import qs.commons.i18n
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 Item {
     id: root
@@ -50,26 +52,26 @@ Item {
 
             transitions: Transition {
                 AnchorAnimation {
-                    duration: Appearance.animation.expressiveDefaultEffects.duration
-                    easing.type: Appearance.animation.expressiveDefaultEffects.type
-                    easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
+                    duration: M3Motion.effectsSpec(M3Motion.normal).duration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: M3Motion.effectsSpec(M3Motion.normal).bezierCurve
                 }
             }
 
-            Text {
+            StyledText {
                 text: root.mainTime(TimerService.stopwatchTime)
                 color: Appearance.colors.colOnSurface
                 font.family: Fonts.numeric
-                font.pixelSize: 40
+                font.pixelSize: NexusStyle.font.displaySmall
             }
 
-            Text {
+            StyledText {
                 Layout.alignment: Qt.AlignBottom
                 Layout.bottomMargin: 7
                 text: `:${root.centiseconds(TimerService.stopwatchTime)}`
                 color: Appearance.colors.colSubtext
                 font.family: Fonts.numeric
-                font.pixelSize: 20
+                font.pixelSize: NexusStyle.font.titleLarge
             }
         }
 
@@ -88,16 +90,13 @@ Item {
             opacity: TimerService.stopwatchLaps.length > 0 ? 1 : 0
 
             Behavior on opacity {
-                NumberAnimation {
-                    duration: Appearance.animation.expressiveDefaultEffects.duration
-                    easing.type: Appearance.animation.expressiveDefaultEffects.type
-                    easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
+                M3.EffectsAnim {
+                    speed: M3Motion.normal
                 }
             }
 
             model: ScriptModel {
-                values: TimerService.stopwatchLaps.map((value, index, values) => values[values.length - 1
-                                                                                        - index])
+                values: TimerService.stopwatchLaps.map((value, index, values) => values[values.length - 1 - index])
             }
 
             delegate: Rectangle {
@@ -109,8 +108,7 @@ Item {
                 readonly property int horizontalPadding: 10
                 readonly property int verticalPadding: 6
                 readonly property int originalIndex: TimerService.stopwatchLaps.length - index - 1
-                readonly property real previousLap: originalIndex > 0
-                                                    ? TimerService.stopwatchLaps[originalIndex - 1] : 0
+                readonly property real previousLap: originalIndex > 0 ? TimerService.stopwatchLaps[originalIndex - 1] : 0
 
                 width: ListView.view.width
                 implicitHeight: lapRow.implicitHeight + verticalPadding * 2
@@ -126,25 +124,25 @@ Item {
                     anchors.topMargin: lapItem.verticalPadding
                     anchors.bottomMargin: lapItem.verticalPadding
 
-                    Text {
+                    StyledText {
                         text: `${TimerService.stopwatchLaps.length - lapItem.index}.`
                         color: Appearance.colors.colSubtext
                         font.family: Fonts.numeric
-                        font.pixelSize: 12
+                        font.pixelSize: NexusStyle.font.bodySmall
                     }
 
-                    Text {
+                    StyledText {
                         text: `${root.mainTime(lapItem.modelData)}.${root.centiseconds(lapItem.modelData)}`
                         color: Appearance.colors.colOnLayer2
                         font.family: Fonts.numeric
-                        font.pixelSize: 12
+                        font.pixelSize: NexusStyle.font.bodySmall
                     }
 
                     Item {
                         Layout.fillWidth: true
                     }
 
-                    Text {
+                    StyledText {
                         text: {
                             const delta = lapItem.modelData - lapItem.previousLap;
                             const main = root.mainTime(delta);
@@ -153,7 +151,7 @@ Item {
                         }
                         color: Appearance.colors.colPrimary
                         font.family: Fonts.numeric
-                        font.pixelSize: 11
+                        font.pixelSize: NexusStyle.font.labelSmall
                     }
                 }
             }
@@ -171,26 +169,18 @@ Item {
                 implicitWidth: 90
                 implicitHeight: 35
                 buttonRadius: Appearance.rounding.full
-                containerColor: TimerService.stopwatchRunning ? Appearance.colors.colSecondaryContainer :
-                                                                Appearance.colors.colPrimary
-                stateLayerColor: TimerService.stopwatchRunning ? Appearance.colors.colSecondaryContainerHover :
-                                                                 Appearance.colors.colPrimaryHover
-                pressedStateLayerColor: TimerService.stopwatchRunning
-                                        ? Appearance.colors.colSecondaryContainerActive :
-                                          Appearance.colors.colPrimaryActive
-                rippleColor: TimerService.stopwatchRunning ? Appearance.colors.colOnSecondaryContainer :
-                                                             Appearance.colors.colOnPrimary
-                Accessible.name: TimerService.stopwatchRunning ? I18n.tr("Pause stopwatch") : I18n.tr(
-                                                                     "Start stopwatch")
+                containerColor: TimerService.stopwatchRunning ? Appearance.colors.colSecondaryContainer : Appearance.colors.colPrimary
+                stateLayerColor: TimerService.stopwatchRunning ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colPrimaryHover
+                pressedStateLayerColor: TimerService.stopwatchRunning ? Appearance.colors.colSecondaryContainerActive : Appearance.colors.colPrimaryActive
+                rippleColor: TimerService.stopwatchRunning ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnPrimary
+                Accessible.name: TimerService.stopwatchRunning ? I18n.tr("Pause stopwatch") : I18n.tr("Start stopwatch")
                 onClicked: TimerService.toggleStopwatch()
 
-                contentItem: Text {
-                    text: TimerService.stopwatchRunning ? I18n.tr("Pause") : TimerService.stopwatchTime === 0
-                                                          ? I18n.tr("Start") : I18n.tr("Resume")
-                    color: TimerService.stopwatchRunning ? Appearance.colors.colOnSecondaryContainer :
-                                                           Appearance.colors.colOnPrimary
+                contentItem: StyledText {
+                    text: TimerService.stopwatchRunning ? I18n.tr("Pause") : TimerService.stopwatchTime === 0 ? I18n.tr("Start") : I18n.tr("Resume")
+                    color: TimerService.stopwatchRunning ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnPrimary
                     font.family: Fonts.ui
-                    font.pixelSize: 14
+                    font.pixelSize: NexusStyle.font.bodyMedium
                     font.weight: Font.Medium
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -202,16 +192,11 @@ Item {
                 implicitHeight: 35
                 buttonRadius: Appearance.rounding.full
                 enabled: TimerService.stopwatchTime > 0 || TimerService.stopwatchLaps.length > 0
-                containerColor: TimerService.stopwatchRunning ? Appearance.colors.colLayer2 :
-                                                                Appearance.colors.colErrorContainer
-                stateLayerColor: TimerService.stopwatchRunning ? Appearance.colors.colLayer2Hover :
-                                                                 Appearance.colors.colErrorContainerHover
-                pressedStateLayerColor: TimerService.stopwatchRunning ? Appearance.colors.colLayer2Active :
-                                                                        Appearance.colors.colErrorContainerActive
-                rippleColor: TimerService.stopwatchRunning ? Appearance.colors.colOnLayer2 :
-                                                             Appearance.colors.colOnErrorContainer
-                Accessible.name: TimerService.stopwatchRunning ? I18n.tr("Record lap") : I18n.tr(
-                                                                     "Reset stopwatch")
+                containerColor: TimerService.stopwatchRunning ? Appearance.colors.colLayer2 : Appearance.colors.colErrorContainer
+                stateLayerColor: TimerService.stopwatchRunning ? Appearance.colors.colLayer2Hover : Appearance.colors.colErrorContainerHover
+                pressedStateLayerColor: TimerService.stopwatchRunning ? Appearance.colors.colLayer2Active : Appearance.colors.colErrorContainerActive
+                rippleColor: TimerService.stopwatchRunning ? Appearance.colors.colOnLayer2 : Appearance.colors.colOnErrorContainer
+                Accessible.name: TimerService.stopwatchRunning ? I18n.tr("Record lap") : I18n.tr("Reset stopwatch")
                 onClicked: {
                     if (TimerService.stopwatchRunning)
                         TimerService.stopwatchRecordLap();
@@ -219,12 +204,11 @@ Item {
                         TimerService.stopwatchReset();
                 }
 
-                contentItem: Text {
+                contentItem: StyledText {
                     text: TimerService.stopwatchRunning ? I18n.tr("Lap") : I18n.tr("Reset")
-                    color: TimerService.stopwatchRunning ? Appearance.colors.colOnLayer2 :
-                                                           Appearance.colors.colOnErrorContainer
+                    color: TimerService.stopwatchRunning ? Appearance.colors.colOnLayer2 : Appearance.colors.colOnErrorContainer
                     font.family: Fonts.ui
-                    font.pixelSize: 14
+                    font.pixelSize: NexusStyle.font.bodyMedium
                     font.weight: Font.Medium
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter

@@ -1,5 +1,8 @@
 import QtQuick
+import qs.commons
+import qs.ui
 import "shapes/Morph.js" as Morph
+import qs.ui.m3 as M3
 
 Canvas {
     id: root
@@ -21,11 +24,8 @@ Canvas {
     property var prevRoundedPolygon: null
     property double progress: 1
     property var morph: new Morph.Morph(roundedPolygon, roundedPolygon)
-    property Animation animation: NumberAnimation {
-        duration: 350
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: [0.42, 1.67, 0.21, 0.90, 1,
-            1] // Material 3 Expressive fast spatial (https://m3.material.io/styles/motion/overview/specs)
+    property Animation animation: M3.SpatialAnim {
+        speed: M3Motion.normal
     }
 
     onRoundedPolygonChanged: {
@@ -50,6 +50,8 @@ Canvas {
     onDebugChanged: requestPaint()
     onXOffsetChanged: requestPaint()
     onYOffsetChanged: requestPaint()
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
 
     onPaint: {
         var ctx = getContext("2d");
@@ -71,8 +73,7 @@ Canvas {
         ctx.beginPath();
         ctx.moveTo(cubics[0].anchor0X, cubics[0].anchor0Y);
         for (const cubic of cubics) {
-            ctx.bezierCurveTo(cubic.control0X, cubic.control0Y, cubic.control1X, cubic.control1Y,
-                              cubic.anchor1X, cubic.anchor1Y);
+            ctx.bezierCurveTo(cubic.control0X, cubic.control0Y, cubic.control1X, cubic.control1Y, cubic.anchor1X, cubic.anchor1Y);
         }
         ctx.closePath();
         ctx.fill();
@@ -89,13 +90,13 @@ Canvas {
                 const c = cubics[i];
                 if (i === 0)
                     points.push({
-                                    x: c.anchor0X,
-                                    y: c.anchor0Y
-                                });
+                        x: c.anchor0X,
+                        y: c.anchor0Y
+                    });
                 points.push({
-                                x: c.anchor1X,
-                                y: c.anchor1Y
-                            });
+                    x: c.anchor1X,
+                    y: c.anchor1Y
+                });
             }
 
             let radius = 2;

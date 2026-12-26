@@ -5,6 +5,7 @@ import M3Shapes
 import qs.commons
 import qs.ui
 import qs.commons.i18n
+import qs.ui.m3 as M3
 
 Rectangle {
     id: root
@@ -21,7 +22,7 @@ Rectangle {
     property bool chartActive: visible
     property int updateInterval: 1000
     property real decorationSize: 70
-    property real valueSize: Typography.displaySmall.pixelSize
+    property real valueSize: NexusStyle.font.displaySmall
     property color containerColor: Appearance.colors.colPrimaryContainer
     property color foregroundColor: Appearance.colors.colOnPrimaryContainer
     property color accentColor: Appearance.colors.colPrimary
@@ -52,16 +53,13 @@ Rectangle {
             radius: root.radius
         }
     }
-    Accessible.name: [root.label, root.valueText, root.detailText, root.supportingText,
-        root.temperatureText].filter(function (value) {
-            return String(value || "").length > 0;
-        }).join("，")
+    Accessible.name: [root.label, root.valueText, root.detailText, root.supportingText, root.temperatureText].filter(function (value) {
+        return String(value || "").length > 0;
+    }).join("，")
 
     Behavior on color {
-        ColorAnimation {
-            duration: Appearance.animation.expressiveEffects.duration
-            easing.type: Appearance.animation.expressiveEffects.type
-            easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
+        M3.ColorAnim {
+            speed: M3Motion.fast
         }
     }
 
@@ -74,22 +72,18 @@ Rectangle {
             rightMargin: -implicitSize * 0.18
             bottomMargin: -implicitSize * 0.2
         }
-        implicitSize: Math.min(root.width * 0.38, root.height * 0.42, root.decorationSize * (1.08
-                                                                                             + root.normalizedUsage
-                                                                                             * 0.14))
+        implicitSize: Math.min(root.width * 0.38, root.height * 0.42, root.decorationSize * (1.08 + root.normalizedUsage * 0.14))
         rotation: 18
         shape: root.resolvedShape
         color: root.accentColor
-        animationDuration: Appearance.animation.expressiveSlowSpatial.duration
+        animationDuration: M3Motion.spatialSpec(M3Motion.slow).duration
         animationEasing: Easing.OutBack
         z: 4
         Accessible.name: root.label + I18n.tr(" icon")
 
         Behavior on implicitSize {
-            NumberAnimation {
-                duration: Appearance.animation.expressiveSlowSpatial.duration
-                easing.type: Appearance.animation.expressiveSlowSpatial.type
-                easing.bezierCurve: Appearance.animation.expressiveSlowSpatial.bezierCurve
+            M3.SpatialAnim {
+                speed: M3Motion.slow
             }
         }
 
@@ -120,17 +114,19 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: "thermostat"
             color: root.foregroundColor
-            iconSize: root.dense ? Typography.titleSmall.pixelSize : Typography.titleMedium.pixelSize
+            iconSize: root.dense ? NexusStyle.font.titleSmall : NexusStyle.font.titleMedium
             fill: 1
             opacity: 0.78
         }
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             text: root.temperatureText
             color: root.foregroundColor
             font.family: Fonts.numeric
-            font.pixelSize: root.dense ? Typography.titleSmall.pixelSize : Typography.titleMedium.pixelSize
+            font.pixelSize: root.dense ? NexusStyle.font.titleSmall : NexusStyle.font.titleMedium
             font.weight: Font.DemiBold
             opacity: 0.84
         }
@@ -144,13 +140,13 @@ Rectangle {
         spacing: root.dense ? 2 : Appearance.spacing.xSmall
 
         Text {
-            Layout.maximumWidth: Math.max(48, root.width - temperatureBadge.width - Appearance.spacing.large
-                                          * 1.5)
+            Layout.maximumWidth: Math.max(48, root.width - temperatureBadge.width - Appearance.spacing.large * 1.5)
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             text: root.label
             color: root.foregroundColor
             font.family: Fonts.ui
-            font.pixelSize: root.dense ? Typography.titleMedium.pixelSize + 2 :
-                                         Typography.titleLarge.pixelSize
+            font.pixelSize: root.dense ? NexusStyle.font.titleMedium + 2 : NexusStyle.font.titleLarge
             font.weight: Font.Bold
             elide: Text.ElideRight
         }
@@ -158,11 +154,13 @@ Rectangle {
         Text {
             Layout.maximumWidth: Math.max(48, root.width - root.decorationSize - Appearance.spacing.large)
             visible: !root.dense && text.length > 0
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             text: root.detailText
             color: root.foregroundColor
             opacity: 0.72
             font.family: Fonts.ui
-            font.pixelSize: Typography.labelSmall.pixelSize
+            font.pixelSize: NexusStyle.font.labelSmall
             elide: Text.ElideRight
         }
 
@@ -199,6 +197,8 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 Layout.rightMargin: root.decorationSize * 0.28
+                renderType: Fonts.renderType
+                font.hintingPreference: Fonts.hintingPreference
                 text: root.valueText
                 color: root.foregroundColor
                 font.family: Fonts.numeric
@@ -207,8 +207,8 @@ Rectangle {
                 elide: Text.ElideRight
 
                 Behavior on color {
-                    ColorAnimation {
-                        duration: Appearance.animation.expressiveEffects.duration
+                    M3.ColorAnim {
+                        speed: M3Motion.fast
                     }
                 }
             }
@@ -218,11 +218,13 @@ Rectangle {
             Layout.fillWidth: true
             Layout.rightMargin: root.decorationSize * 0.5
             visible: !root.dense && text.length > 0
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
             text: root.supportingText
             color: root.foregroundColor
             opacity: 0.74
             font.family: Fonts.ui
-            font.pixelSize: Typography.bodySmall.pixelSize
+            font.pixelSize: NexusStyle.font.bodySmall
             elide: Text.ElideRight
         }
     }

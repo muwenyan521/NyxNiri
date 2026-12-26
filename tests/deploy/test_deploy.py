@@ -1,8 +1,3 @@
-"""Behavior contracts for deploy: atomic replace rollback, broken symlink, no-clobber.
-
-Safety: all tests use tempfile.TemporaryDirectory for filesystem operations.
-No test touches the real ~/.config or the real repo configs/ directory.
-"""
 
 import os
 import re
@@ -13,11 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tests.utils import TempEnv
-# Imports consolidated from the dissolved bugfix ledger.
 import contextlib
 import io
-import json
-import time
 
 
 
@@ -380,9 +372,8 @@ class TestNiriRequiredIncludes(unittest.TestCase):
     def test_required_includes_survive_fresh_deploy(self):
         from nyxuri.deploy.deploy import deploy_selected_configs
 
-        with patch("nyxuri.deploy.deploy._phase_post_install_services"), \
-             patch("builtins.print"):
-            deploy_selected_configs(do_backup=False, items_to_deploy=["niri"])
+        with patch("builtins.print"):
+            deploy_selected_configs(items_to_deploy=["niri"])
 
         dest = self.env.config_dir / "niri"
         for name in self._required_includes():
@@ -413,42 +404,44 @@ class TestWallpapersUnit(unittest.TestCase):
     def _wp_dest(self):
         return self.env.home / "Pictures" / "Wallpapers"
 
-    def test_on_lays_fallback_and_records_ledger(self):
-        from nyxuri.kernel import ledger, transaction
+    def test_on_lays_fallback_and_records_state(self):
+        from nyxuri.state import store
+        from nyxuri.deploy import engine
 
-        steps = transaction.plugin_on("wallpapers")
+        steps = engine.plugin_on("wallpapers")
         self.assertTrue(all(s.ok for s in steps), steps)
         dest = self._wp_dest()
         self.assertTrue((dest / "lawson_fuji.webp").is_file())
-        rec = ledger.get_plugin("wallpapers")
+        rec = store.get_plugin("wallpapers")
         self.assertEqual(rec["state"], "enabled")
         self.assertIn("lawson_fuji.webp", rec["files"])
 
     def test_on_never_clobbers_user_content(self):
-        from nyxuri.kernel import ledger, transaction
+        from nyxuri.state import store
+        from nyxuri.deploy import engine
 
         dest = self._wp_dest()
         dest.mkdir(parents=True, exist_ok=True)
         user_wp = dest / "lawson_fuji.webp"
         user_wp.write_bytes(b"USER OWN IMAGE")
 
-        steps = transaction.plugin_on("wallpapers")
+        steps = engine.plugin_on("wallpapers")
         self.assertTrue(all(s.ok for s in steps), steps)
         self.assertEqual(user_wp.read_bytes(), b"USER OWN IMAGE",
                          "merge deploy must never overwrite existing files")
         # The blocked file is not ours: not in the laid snapshot.
-        self.assertNotIn("lawson_fuji.webp", ledger.get_plugin("wallpapers")["files"])
+        self.assertNotIn("lawson_fuji.webp", store.get_plugin("wallpapers")["files"])
 
     def test_off_withdraws_only_laid_files(self):
-        from nyxuri.kernel import transaction
+        from nyxuri.deploy import engine
 
         dest = self._wp_dest()
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "my_own.webp").write_bytes(b"USER")
-        transaction.plugin_on("wallpapers")
+        engine.plugin_on("wallpapers")
         (dest / "pack_video.mp4").write_bytes(b"PACK")  # arrives after on
 
-        steps = transaction.plugin_off("wallpapers")
+        steps = engine.plugin_off("wallpapers")
         self.assertTrue(all(s.ok for s in steps), steps)
         self.assertFalse((dest / "lawson_fuji.webp").exists(),
                          "laid fallback must be withdrawn")
@@ -459,27 +452,27 @@ class TestWallpapersUnit(unittest.TestCase):
                       "foreign survivors must be reported")
 
     def test_disabled_shared_area_is_not_ghost(self):
-        from nyxuri.kernel import transaction
+        from nyxuri.deploy import engine
 
         dest = self._wp_dest()
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "my_own.webp").write_bytes(b"USER")
-        transaction.plugin_on("wallpapers")
-        transaction.plugin_off("wallpapers")
+        engine.plugin_on("wallpapers")
+        engine.plugin_off("wallpapers")
 
-        report = transaction.audit_plugins("wallpapers")
-        self.assertEqual(report.get("wallpapers"), transaction.STATE_SYNCED,
+        report = engine.audit_plugins("wallpapers")
+        self.assertEqual(report.get("wallpapers"), engine.STATE_SYNCED,
                          "user content in a shared area is not residue")
 
     def test_blueprint_named_residue_is_ghost(self):
-        from nyxuri.kernel import transaction
+        from nyxuri.deploy import engine
 
         dest = self._wp_dest()
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "lawson_fuji.webp").write_bytes(b"OLD FALLBACK RESIDUE")
 
-        report = transaction.audit_plugins("wallpapers")
-        self.assertEqual(report.get("wallpapers"), transaction.STATE_GHOST)
+        report = engine.audit_plugins("wallpapers")
+        self.assertEqual(report.get("wallpapers"), engine.STATE_GHOST)
 
 
 class TestOwnershipCarry(unittest.TestCase):
@@ -807,18 +800,19 @@ class TestWallpaperPackProbe(unittest.TestCase):
             self.assertTrue(wallpapers_pack_present())
 
     def test_existing_user_wallpaper_is_never_clobbered_or_tracked(self):
-        from nyxuri.kernel import ledger, transaction
+        from nyxuri.state import store
+        from nyxuri.deploy import engine
         with TempEnv() as ctx:
             wp = ctx.home / "Pictures" / "Wallpapers"
             wp.mkdir(parents=True)
             user_file = wp / "lawson_fuji.webp"
             user_file.write_text("USER", encoding="utf-8")
-            _quiet(transaction.plugin_on, "wallpapers")
+            _quiet(engine.plugin_on, "wallpapers")
             # No tracking marker exists at all — the pack era is over.
             self.assertFalse((wp / ".nyxuri-managed.json").exists())
             self.assertEqual(user_file.read_text(encoding="utf-8"), "USER")
             # The user's same-named file blocked the layout: not ours.
-            self.assertNotIn("lawson_fuji.webp", ledger.get_plugin("wallpapers")["files"])
+            self.assertNotIn("lawson_fuji.webp", store.get_plugin("wallpapers")["files"])
 
 class TestDeployRobustness(unittest.TestCase):
 
@@ -826,8 +820,8 @@ class TestDeployRobustness(unittest.TestCase):
         ctx.env.plugins_src = Path(tempfile.mkdtemp())
         import nyxuri.deploy.manifest as manifest
         import nyxuri.deploy.deploy as deploy
-        manifest._MANIFEST_CACHE = None
-        deploy._CONFIG_ITEMS_CACHE = []
+        manifest.clear_manifest_cache()
+        deploy.clear_config_items_cache()
         return ctx.env.plugins_src
 
     def _app(self, src, name, manifest_toml, files):
@@ -840,9 +834,22 @@ class TestDeployRobustness(unittest.TestCase):
         (root / "manifest.toml").write_text(text, encoding="utf-8")
         return root
 
+    def test_config_items_cache_reseeds_after_public_clear(self):
+        import nyxuri.deploy.deploy as deploy
+        import nyxuri.deploy.manifest as manifest
+        with TempEnv() as ctx:
+            src = self._sandbox(ctx)
+            self._app(src, "alpha", "packages = []\n", {"a.conf": "1\n"})
+            self.assertEqual(deploy.discover_config_items(), ["alpha"])
+            self._app(src, "beta", "packages = []\n", {"b.conf": "1\n"})
+            self.assertEqual(deploy.discover_config_items(), ["alpha"])
+            manifest.clear_manifest_cache()
+            deploy.clear_config_items_cache()
+            self.assertEqual(deploy.discover_config_items(), ["alpha", "beta"])
+
     def test_unrealizable_part_variant_is_reported(self):
         import nyxuri.deploy.deploy as deploy
-        from nyxuri.kernel.ledger import update_ledger
+        from nyxuri.state.store import update_state
         with TempEnv() as ctx:
             src = self._sandbox(ctx)
             root = self._app(
@@ -854,9 +861,8 @@ class TestDeployRobustness(unittest.TestCase):
             slot = root / "__forms__" / "effects"
             slot.mkdir(parents=True)
             (slot / "default.kdl").write_text("// default-part\n", encoding="utf-8")
-            update_ledger(forms={"demo": {"effects": "ghost"}})
-            with patch.object(deploy, "_phase_post_install_services"):
-                failed = _quiet(deploy.deploy_selected_configs, items_to_deploy=["demo"], preserved_log=[])
+            update_state(forms={"demo": {"effects": "ghost"}})
+            failed = _quiet(deploy.deploy_selected_configs, items_to_deploy=["demo"], preserved_log=[])
             self.assertEqual(failed, ["demo"])
 
     def test_absolute_or_empty_chmod_pattern_does_not_abort(self):
@@ -864,17 +870,52 @@ class TestDeployRobustness(unittest.TestCase):
         with TempEnv() as ctx:
             src = self._sandbox(ctx)
             self._app(src, "demo", 'chmod = ["/etc/*", ""]\n', {"config.kdl": "// c\n"})
-            with patch.object(deploy, "_phase_post_install_services"):
-                failed = _quiet(deploy.deploy_selected_configs, items_to_deploy=["demo"], preserved_log=[])
+            failed = _quiet(deploy.deploy_selected_configs, items_to_deploy=["demo"], preserved_log=[])
             self.assertEqual(failed, [])
             self.assertTrue((ctx.env.config_dir / "demo" / "config.kdl").is_file())
 
-    def test_scalar_items_to_deploy_is_treated_as_one_item(self):
+    def test_deploy_selected_configs_skips_hook_only_plugin_issue_156(self):
+        """Issue #156: deploy_selected_configs safely skips hook-only plugins without error."""
         import nyxuri.deploy.deploy as deploy
         with TempEnv() as ctx:
             src = self._sandbox(ctx)
-            self._app(src, "demo", "", {"config.kdl": "// c\n"})
-            with patch.object(deploy, "_phase_post_install_services"):
-                failed = _quiet(deploy.deploy_selected_configs, items_to_deploy="demo", preserved_log=[])
+            root = src / "greeter"
+            root.mkdir(parents=True, exist_ok=True)
+            (root / "manifest.toml").write_text(
+                'schemaVersion = 1\nid = "greeter"\nkinds = ["config"]\n'
+                'morphology = "hook-only"\noptional = true\n',
+                encoding="utf-8",
+            )
+            failed = _quiet(deploy.deploy_selected_configs, items_to_deploy=["greeter"], preserved_log=[])
             self.assertEqual(failed, [])
-            self.assertTrue((ctx.env.config_dir / "demo" / "config.kdl").is_file())
+            self.assertFalse((ctx.env.config_dir / "greeter").exists())
+
+    def test_master_component_menu_excludes_hook_only_on_update_issue_156(self):
+        """Issue #156: run_master_component_menu excludes hook-only plugins when is_update=True."""
+        from nyxuri.host.workflows import run_master_component_menu
+        from nyxuri.system.ask import CheckboxList
+        with TempEnv() as ctx:
+            src = self._sandbox(ctx)
+            # Atomic config plugin
+            self._app(src, "app_atomic", "", {"config.kdl": "// atomic\n"})
+            # Hook-only plugin
+            hook_root = src / "app_hook"
+            hook_root.mkdir(parents=True, exist_ok=True)
+            (hook_root / "manifest.toml").write_text(
+                'schemaVersion = 1\nid = "app_hook"\nkinds = ["config"]\n'
+                'morphology = "hook-only"\n',
+                encoding="utf-8",
+            )
+
+            captured_entries = []
+
+            def fake_chk_run(self_menu):
+                captured_entries.extend(self_menu.entries)
+                return [e.key for e in self_menu.entries if not e.is_separator and e.checked]
+
+            with patch.object(CheckboxList, "run", fake_chk_run):
+                run_master_component_menu(is_update=True)
+
+            keys = [e.key for e in captured_entries]
+            self.assertIn("config_app_atomic", keys)
+            self.assertNotIn("config_app_hook", keys)

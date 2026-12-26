@@ -1,30 +1,19 @@
-"""Contract tests for the form mechanism (R0-2 杀词并轨).
-
-Covers: the four src-selection branches, dest-missing reset with
-upstream-removed warning, ledger-single-truth writes with the legacy
-``<app>.active`` adoption shim, __custom__ preservation across form
-switches, slot axes, and the single apply path (replay included).
-"""
 
 import os
 import subprocess
 import tempfile
 import tomllib
 import unittest
-from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 import nyxuri.deploy.forms as forms
-import nyxuri.desktop.forms as desktop_forms
+import nyxuri.deploy.forms as desktop_forms
 import nyxuri.deploy.manifest as manifest
 from nyxuri.deploy.atomic import atomic_replace_item
-from nyxuri.tui import FormSwitcher
-from nyxuri.core import msg
 from tests.utils import TempEnv
 import contextlib
 import io
-import sys
 
 
 
@@ -45,7 +34,7 @@ class TestActiveFormLedger(unittest.TestCase):
         self.assertEqual(forms.read_active_form("kitty"), "transparent")
 
     def test_write_lands_in_ledger_record(self):
-        from nyxuri.kernel.ledger import get_plugin
+        from nyxuri.state.store import get_plugin
         forms.write_active_form("kitty", "transparent")
         self.assertEqual(get_plugin("kitty")["form"], "transparent")
         # never-switched choice: a disabled record, nothing archived
@@ -54,7 +43,7 @@ class TestActiveFormLedger(unittest.TestCase):
         self.assertIsNone(rec["vault"])
 
     def test_write_preserves_existing_record(self):
-        from nyxuri.kernel.ledger import set_plugin, get_plugin
+        from nyxuri.state.store import set_plugin, get_plugin
         set_plugin("kitty", state="enabled", files={"k.conf": "h1"})
         forms.write_active_form("kitty", "transparent")
         rec = get_plugin("kitty")
@@ -69,7 +58,7 @@ class TestActiveFormLedger(unittest.TestCase):
         marker.write_text("transparent\n", encoding="utf-8")
         # Ledger has no record: read_active_form defaults to "default", not "transparent"
         self.assertEqual(forms.read_active_form("kitty"), "default")
-        from nyxuri.kernel.ledger import get_plugin
+        from nyxuri.state.store import get_plugin
         self.assertIsNone(get_plugin("kitty"), "legacy marker must not be adopted into ledger")
 
     def test_invalid_legacy_marker_is_ignored_not_fatal(self):
@@ -277,6 +266,15 @@ class TestFormOperations(unittest.TestCase):
         self.assertEqual(set(slots["effects"]["variants"]), {"default", "xray-blur"})
         self.assertIn("glow", slots)
         self.assertEqual(set(slots["glow"]["variants"]), {"default", "glow", "glow-material-you"})
+        self.assertIn("layout", slots)
+        self.assertEqual(set(slots["layout"]["variants"]), {"compact", "expressive"})
+        self.assertEqual(forms.get_active_slot("niri", "layout"), "expressive")
+
+    def test_niri_layout_root_matches_expressive_default(self):
+        niri_src = self.env.plugins_src / "niri"
+        root_layout = (niri_src / "layout.kdl").read_text(encoding="utf-8")
+        expressive_layout = (niri_src / "__forms__" / "layout" / "expressive.kdl").read_text(encoding="utf-8")
+        self.assertEqual(root_layout, expressive_layout)
 
     def test_apply_niri_glow_sparse_overlay_end_to_end(self):
         ok = forms.use_form("niri", "glow", "glow")
@@ -323,14 +321,26 @@ class TestFormOperations(unittest.TestCase):
         with patch("shutil.which", side_effect=lambda command: f"/usr/bin/{command}"):
             self.assertTrue(forms.use_form("niri", "glow", "glow-material-you"))
 
-        mock_timed_run.assert_not_called()
+        mock_timed_run.assert_called_with(
+            ["niri", "msg", "action", "load-config-file"],
+            5,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
 
     @unittest.mock.patch("nyxuri.deploy.forms.timed_run")
     @unittest.mock.patch("shutil.which", return_value="/usr/bin/niri")
     def test_apply_form_niri_has_no_daemon_side_effect(self, mock_which, mock_timed_run):
         ok = forms.use_form("niri", "glow", "glow")
         self.assertTrue(ok)
-        mock_timed_run.assert_not_called()
+        mock_timed_run.assert_called_with(
+            ["niri", "msg", "action", "load-config-file"],
+            5,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
 
     @unittest.mock.patch("nyxuri.deploy.forms.timed_run")
     @unittest.mock.patch("shutil.which", return_value="/usr/bin/pkill")
@@ -445,7 +455,7 @@ class TestFormOperations(unittest.TestCase):
             return fd
 
         with patch.object(desktop_forms.os, "open", side_effect=track_source_open), \
-             patch.object(desktop_forms, "_open_forms_dir", side_effect=OSError), \
+             patch.object(desktop_forms, "open_forms_dir", side_effect=OSError), \
              patch.object(desktop_forms.os, "close", wraps=os.close) as close:
             self.assertFalse(desktop_forms.save_form("kitty", "mine"))
 
@@ -464,7 +474,7 @@ class TestApplyNarrowPath(unittest.TestCase):
         self._ctx.__exit__()
 
     def test_apply_skips_post_install_services(self):
-        with patch("nyxuri.deploy.deploy._phase_post_install_services") as svc:
+        with patch("nyxuri.host.workflows.phase_post_install_services") as svc:
             ok = desktop_forms.apply_form("kitty", "transparent")
         self.assertTrue(ok)
         svc.assert_not_called()
@@ -685,174 +695,11 @@ class TestFormPathBoundary(unittest.TestCase):
                 swapped = True
             return real_open(path, flags, *args, **kwargs)
 
-        with patch("nyxuri.desktop.forms.os.open", side_effect=open_then_swap):
+        with patch("nyxuri.deploy.forms.os.open", side_effect=open_then_swap):
             self.assertFalse(desktop_forms.delete_form("kitty", "mine"))
 
         self.assertTrue(swapped)
         self.assertEqual((mine / "sentinel").read_text(), "keep")
-
-
-class TestFormSwitcher(unittest.TestCase):
-    """Form Switcher interactive tests via a mocked key stream."""
-
-    def _run_keys(self, switcher, keys):
-        with patch("sys.stdin.isatty", return_value=True), \
-             patch("nyxuri.tui.read_key", side_effect=keys), \
-             patch("sys.stdout", new_callable=StringIO):
-            return switcher.run()
-
-    def test_enter_returns_app_and_form(self):
-        sw = FormSwitcher(["kitty"], lambda a: [("default", "official", True), ("transparent", "user", False)])
-        # RIGHT → expand kitty & land on default; DOWN → transparent; ENTER
-        self.assertEqual(self._run_keys(sw, ["RIGHT", "DOWN", "ENTER"]), ("kitty", "transparent"))
-
-    def test_pane_switch_keeps_app_cursor(self):
-        apps = ["fastfetch", "kitty"]
-        forms_kitty = [("default", "official", True), ("transparent", "user", False)]
-        sw = FormSwitcher(apps, lambda a: forms_kitty if a == "kitty" else [("default", "official", True)])
-        # DOWN→app kitty; RIGHT→expand; LEFT→back to app kitty; RIGHT→focus forms; DOWN; ENTER
-        self.assertEqual(
-            self._run_keys(sw, ["DOWN", "RIGHT", "LEFT", "RIGHT", "DOWN", "ENTER"]),
-            ("kitty", "transparent"),
-        )
-
-    def test_up_down_cycles_in_pane(self):
-        sw = FormSwitcher(["kitty"], lambda a: [("default", "official", True), ("transparent", "user", False), ("compact", "user", False)])
-        # RIGHT; DOWN; DOWN; ENTER
-        self.assertEqual(self._run_keys(sw, ["RIGHT", "DOWN", "DOWN", "ENTER"]), ("kitty", "compact"))
-
-    def test_app_switch_lands_cursor_on_active_form(self):
-        apps = ["fastfetch", "kitty"]
-        forms_kitty = [("default", "official", False), ("transparent", "user", True)]  # transparent is active
-        sw = FormSwitcher(apps, lambda a: forms_kitty if a == "kitty" else [("default", "official", True)])
-        # DOWN→kitty; RIGHT→expand kitty; ENTER applies active transparent directly
-        self.assertEqual(self._run_keys(sw, ["DOWN", "RIGHT", "ENTER"]), ("kitty", "transparent"))
-
-    def test_cancel_returns_none(self):
-        sw = FormSwitcher(["kitty"], lambda a: [("default", "official", True)])
-        self.assertIsNone(self._run_keys(sw, ["q"]))
-
-    def test_no_tty_returns_none(self):
-        sw = FormSwitcher(["kitty"], lambda a: [("default", "official", True)])
-        with patch("sys.stdin.isatty", return_value=False):
-            self.assertIsNone(sw.run())
-
-    def test_slots_keyboard_navigation_and_selection(self):
-        slots_data = {
-            "effects": {
-                "desc": "Window effects",
-                "target": "effects_normal.kdl",
-                "default": "default",
-                "variants": ["default", "xray-blur"],
-            }
-        }
-        sw = FormSwitcher(
-            apps=["niri"],
-            forms_for=lambda a: [("default", "official", True)],
-            slots_for=lambda a: slots_data if a == "niri" else {},
-            active_slot_for=lambda a, slot: "default",
-        )
-        self.assertEqual(
-            self._run_keys(sw, ["RIGHT", "DOWN", "RIGHT", "DOWN", "ENTER"]),
-            ("niri", "effects:xray-blur"),
-        )
-
-    def test_slots_action_callback(self):
-        slots_data = {
-            "effects": {
-                "desc": "Window effects",
-                "target": "effects_normal.kdl",
-                "default": "default",
-                "variants": ["default", "xray-blur"],
-            }
-        }
-        actions = []
-        def on_action(action, app, name):
-            actions.append((action, app, name))
-            return "ok"
-
-        sw = FormSwitcher(
-            apps=["niri"],
-            forms_for=lambda a: [("default", "official", True)],
-            slots_for=lambda a: slots_data,
-            active_slot_for=lambda a, slot: "default",
-            on_action=on_action,
-        )
-        self._run_keys(sw, ["RIGHT", "DOWN", "RIGHT", "DOWN", "ENTER", "q"])
-        self.assertEqual(actions, [("apply_slot", "niri", "effects:xray-blur")])
-
-    def test_slots_left_arrow_navigation(self):
-        slots_data = {
-            "effects": {
-                "desc": "Window effects",
-                "target": "effects_normal.kdl",
-                "default": "default",
-                "variants": ["default", "xray-blur"],
-            }
-        }
-        sw = FormSwitcher(
-            apps=["niri"],
-            forms_for=lambda a: [("default", "official", True)],
-            slots_for=lambda a: slots_data,
-            active_slot_for=lambda a, slot: "default",
-        )
-        self.assertEqual(
-            self._run_keys(sw, ["RIGHT", "DOWN", "RIGHT", "LEFT", "LEFT", "LEFT", "ENTER"]),
-            ("niri", "default"),
-        )
-
-
-class TestFormSwitcherMouse(unittest.TestCase):
-    """Mouse interaction: click selects/expands, wheel scrolls."""
-
-    def _run_keys(self, switcher, keys):
-        import os
-        import nyxuri.tui as tui
-        fake_size = os.terminal_size((80, 24))
-        with patch("sys.stdin.isatty", return_value=True), \
-             patch("nyxuri.tui.read_key", side_effect=keys), \
-             patch.object(tui.shutil, "get_terminal_size", return_value=fake_size), \
-             patch("sys.stdout", new_callable=StringIO):
-            return switcher.run()
-
-    def _click(self, col, row):
-        from nyxuri.tui import MouseEvent
-        return MouseEvent(kind="PRESS", col=col, row=row)
-
-    def _wheel(self, kind, col=3, row=15):
-        from nyxuri.tui import MouseEvent
-        return MouseEvent(kind=kind, col=col, row=row)
-
-    def test_click_app_applies_active_form_in_standalone_mode(self):
-        sw = FormSwitcher(["kitty"], lambda a: [("default", "official", True), ("transparent", "user", False)])
-        # Click kitty at row 15 -> returns ("kitty", "default")
-        self.assertEqual(self._run_keys(sw, [self._click(10, 14)]), ("kitty", "default"))
-
-    def test_wheel_down_cycles_app(self):
-        sw = FormSwitcher(
-            ["fastfetch", "kitty"],
-            lambda a: [("default", "official", True)] if a == "fastfetch" else [("transparent", "user", True)],
-        )
-        # wheel-down -> fastfetch to kitty; Enter applies kitty/transparent.
-        self.assertEqual(
-            self._run_keys(sw, [self._wheel("WHEEL_DOWN"), "ENTER"]),
-            ("kitty", "transparent"),
-        )
-
-    def test_wheel_up_cycles_backwards(self):
-        sw = FormSwitcher(
-            ["fastfetch", "kitty"],
-            lambda a: [("default", "official", True)] if a == "fastfetch" else [("transparent", "user", True)],
-        )
-        # DOWN to kitty first, then WHEEL_UP back to fastfetch, Enter -> fastfetch/default.
-        self.assertEqual(
-            self._run_keys(sw, ["DOWN", self._wheel("WHEEL_UP"), "ENTER"]),
-            ("fastfetch", "default"),
-        )
-
-    def test_click_on_header_row_is_ignored(self):
-        sw = FormSwitcher(["kitty"], lambda a: [("default", "official", True)])
-        self.assertEqual(self._run_keys(sw, [self._click(40, 12), "ENTER"]), ("kitty", "default"))
 
 
 class TestEditForm(unittest.TestCase):
@@ -901,8 +748,8 @@ class TestEditForm(unittest.TestCase):
         self.env.forms_dir.mkdir(parents=True, exist_ok=True)
         forms_fd = os.open(self.env.forms_dir, os.O_RDONLY | os.O_DIRECTORY)
         real_close = os.close
-        with patch.object(desktop_forms, "_open_forms_dir", return_value=forms_fd), \
-             patch.object(desktop_forms, "_open_child_dir", side_effect=OSError), \
+        with patch.object(desktop_forms, "open_forms_dir", return_value=forms_fd), \
+             patch.object(desktop_forms, "open_child_dir", side_effect=OSError), \
              patch.object(desktop_forms.os, "close", wraps=real_close) as close:
             self.assertFalse(desktop_forms.edit_form("kitty", "mine"))
 
@@ -927,7 +774,7 @@ class TestFormStudioInspection(unittest.TestCase):
         self.assertEqual(info.source, "official")
         self.assertFalse(info.is_editable)
         self.assertFalse(info.is_deletable)
-        self.assertEqual(info.path, "configs/kitty")
+        self.assertEqual(info.path, "plugins/kitty")
 
     def test_official_form_info(self):
         info = desktop_forms.get_form_info("kitty", "transparent")
@@ -936,7 +783,7 @@ class TestFormStudioInspection(unittest.TestCase):
         self.assertEqual(info.source, "official")
         self.assertFalse(info.is_editable)
         self.assertFalse(info.is_deletable)
-        self.assertEqual(info.path, "configs/kitty/__forms__/transparent")
+        self.assertEqual(info.path, "plugins/kitty/__forms__/transparent")
 
     def test_user_form_info(self):
         user_dir = self.env.forms_dir / "kitty" / "my-nord"
@@ -959,113 +806,6 @@ class TestFormStudioInspection(unittest.TestCase):
 
             self.assertEqual(info.path, "(invalid)")
             load_manifest.assert_not_called()
-
-
-class TestFormStudioActions(unittest.TestCase):
-    """Tests for Form Studio interactive actions via on_action callback."""
-
-    def _run_keys(self, switcher, keys):
-        fake_size = os.terminal_size((80, 24))
-        with patch("sys.stdin.isatty", return_value=True), \
-             patch("nyxuri.tui.read_key", side_effect=keys), \
-             patch("shutil.get_terminal_size", return_value=fake_size), \
-             patch("sys.stdout", new_callable=StringIO):
-            return switcher.run()
-
-    def test_apply_action_triggered(self):
-        actions = []
-        def on_action(action, app, name):
-            actions.append((action, app, name))
-            return f"Applied {name}"
-
-        sw = FormSwitcher(
-            apps=["kitty"],
-            forms_for=lambda a: [("default", "official", True), ("transparent", "official", False)],
-            on_action=on_action,
-        )
-        # RIGHT -> move to forms, DOWN -> transparent, ENTER -> apply, q -> quit
-        self._run_keys(sw, ["RIGHT", "DOWN", "ENTER", "q"])
-        self.assertEqual(actions, [("apply", "kitty", "transparent")])
-
-    def test_save_action_triggered(self):
-        actions = []
-        def on_action(action, app, name):
-            actions.append((action, app, name))
-            return f"Saved {name}"
-
-        sw = FormSwitcher(
-            apps=["kitty"],
-            forms_for=lambda a: [("default", "official", True)],
-            on_action=on_action,
-        )
-        # 's' triggers save prompt -> type 'm', 'i', 'n', 'e', ENTER -> q to quit
-        self._run_keys(sw, ["s", "m", "i", "n", "e", "ENTER", "q"])
-        self.assertEqual(actions, [("save", "kitty", "mine")])
-
-    def test_delete_action_with_confirmation(self):
-        actions = []
-        def on_action(action, app, name):
-            actions.append((action, app, name))
-            return f"Deleted {name}"
-
-        info_map = {
-            ("kitty", "my-nord"): desktop_forms.FormInfo(
-                app="kitty", name="my-nord", source="user", is_active=False,
-                path="~/.config/nyxuri/forms/kitty/my-nord", files=[], preserve=[],
-                is_editable=True, is_deletable=True
-            )
-        }
-
-        sw = FormSwitcher(
-            apps=["kitty"],
-            forms_for=lambda a: [("my-nord", "user", False)],
-            info_for=lambda a, n: info_map.get((a, n)),
-            on_action=on_action,
-        )
-        # RIGHT -> forms, 'd' -> delete, 'y' -> confirm, 'q' -> quit
-        self._run_keys(sw, ["RIGHT", "d", "y", "q"])
-        self.assertEqual(actions, [("delete", "kitty", "my-nord")])
-
-    def test_delete_action_cancelled(self):
-        actions = []
-        def on_action(action, app, name):
-            actions.append((action, app, name))
-            return f"Deleted {name}"
-
-        info_map = {
-            ("kitty", "my-nord"): desktop_forms.FormInfo(
-                app="kitty", name="my-nord", source="user", is_active=False,
-                path="~/.config/nyxuri/forms/kitty/my-nord", files=[], preserve=[],
-                is_editable=True, is_deletable=True
-            )
-        }
-
-        sw = FormSwitcher(
-            apps=["kitty"],
-            forms_for=lambda a: [("my-nord", "user", False)],
-            info_for=lambda a, n: info_map.get((a, n)),
-            on_action=on_action,
-        )
-        # RIGHT -> forms, 'd' -> delete, 'n' -> cancel, 'q' -> quit
-        self._run_keys(sw, ["RIGHT", "d", "n", "q"])
-        self.assertEqual(actions, [])
-
-    def test_tab_toggles_details(self):
-        info_map = {
-            ("kitty", "default"): desktop_forms.FormInfo(
-                app="kitty", name="default", source="official", is_active=True,
-                path="configs/kitty", files=["kitty.conf"], preserve=["monitor.kdl"],
-                is_editable=False, is_deletable=False
-            )
-        }
-        sw = FormSwitcher(
-            apps=["kitty"],
-            forms_for=lambda a: [("default", "official", True)],
-            info_for=lambda a, n: info_map.get((a, n)),
-        )
-        # TAB expands, TAB collapses, q quits cleanly
-        result = self._run_keys(sw, ["TAB", "TAB", "q"])
-        self.assertIsNone(result)
 
 
 class TestFormInheritance(unittest.TestCase):
@@ -1255,7 +995,7 @@ default = "default"
         self.assertEqual(sorted(eff["variants"]), ["default", "xray"])
 
     def test_apply_slot_success(self):
-        from nyxuri.kernel.ledger import get_form_slots
+        from nyxuri.state.store import get_form_slots
         target_file = self.dest / "effects_normal.kdl"
         target_file.write_text("// initial")
 
@@ -1278,22 +1018,6 @@ default = "default"
         forms.use_form(self.app, "effects", "xray")
         self.assertEqual(forms.get_active_slot(self.app, "effects"), "xray")
 
-    def test_form_switcher_loop_wires_slots_and_on_action(self):
-        from nyxuri.installer.menus import form_switcher_loop
-        with patch("sys.stdin.isatty", return_value=True), \
-             patch("nyxuri.installer.menus.discover_config_items", return_value=["niri"]), \
-             patch("nyxuri.deploy.forms.use_form", return_value=True) as mock_apply, \
-             patch("nyxuri.installer.menus.FormSwitcher") as mock_switcher_cls:
-            form_switcher_loop()
-            mock_switcher_cls.assert_called_once()
-            _, kwargs = mock_switcher_cls.call_args
-            self.assertIn("slots_for", kwargs)
-            self.assertIn("active_slot_for", kwargs)
-            on_action = kwargs["on_action"]
-            toast = on_action("apply_slot", "niri", "effects:xray-blur")
-            mock_apply.assert_called_once_with("niri", "effects", "xray-blur")
-            self.assertIn("xray-blur", toast)
-
     def test_deploy_replays_active_slots_end_to_end(self):
         from nyxuri.deploy.deploy import deploy_selected_configs
         (self.app_root / "config.kdl").write_text("// base config")
@@ -1304,8 +1028,7 @@ default = "default"
         self.assertEqual(forms.get_active_slot(self.app, "effects"), "xray")
 
         # Re-deploy configs (deploy_selected_configs)
-        with patch("nyxuri.deploy.deploy._phase_render_templates"), \
-             patch("nyxuri.deploy.deploy._phase_post_install_services"):
+        with patch("nyxuri.deploy.deploy.render_templates"):
             failed = deploy_selected_configs(items_to_deploy=[self.app])
             self.assertEqual(failed, [])
 
@@ -1318,8 +1041,7 @@ default = "default"
         target_file.write_text("// default blur")
         self.assertEqual(target_file.read_text(), "// default blur")
 
-        with patch("nyxuri.deploy.deploy._phase_render_templates"), \
-             patch("nyxuri.deploy.deploy._phase_post_install_services"):
+        with patch("nyxuri.deploy.deploy.render_templates"):
             failed = deploy_selected_configs(items_to_deploy=[self.app])
             self.assertEqual(failed, [])
 
@@ -1337,7 +1059,7 @@ class TestFormDurability(unittest.TestCase):
     def _sandbox(self, ctx):
         ctx.env.plugins_src = Path(tempfile.mkdtemp())
         import nyxuri.deploy.manifest as manifest
-        manifest._MANIFEST_CACHE = None
+        manifest.clear_manifest_cache()
         return ctx.env.plugins_src
 
     def _app(self, src, name, manifest_toml, files):

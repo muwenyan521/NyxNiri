@@ -4,14 +4,13 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.services
-import "./SpotlightSearch.js" as SpotlightSearch
+import "../../commons/SpotlightSearch.js" as SpotlightSearch
 
 Singleton {
     id: root
 
     readonly property var searchEngines: SpotlightSearch.engines
-    readonly property string searchEngineName: SpotlightSearch.engineFor(
-                                                   UiPreferences.spotlightSearchEngine).label
+    readonly property string searchEngineName: SpotlightSearch.engineFor(UiPreferences.spotlightSearchEngine).label
     property string pendingUrl: ""
     property var browserIds: []
     property var previousWindows: []
@@ -57,10 +56,10 @@ Singleton {
         });
         root.previousWindows = ToplevelManager.toplevels.values.map(window => {
             return ({
-                        "window": window,
-                        "title": window.title,
-                        "active": window.activated
-                    });
+                    "window": window,
+                    "title": window.title,
+                    "active": window.activated
+                });
         });
         root.initialActiveWindow = ToplevelManager.activeToplevel;
         const url = root.pendingUrl;
@@ -116,8 +115,7 @@ Singleton {
     Connections {
         function onActiveToplevelChanged() {
             const active = ToplevelManager.activeToplevel;
-            if (focusTimer.running && active && active !== root.initialActiveWindow && !root.browserIds.includes(
-                        root.normalizedId(active.appId)))
+            if (focusTimer.running && active && active !== root.initialActiveWindow && !root.browserIds.includes(root.normalizedId(active.appId)))
                 root.cancelActivation();
         }
 

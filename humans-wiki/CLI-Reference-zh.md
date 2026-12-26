@@ -1,18 +1,22 @@
 `nyxuri` 管理安装、快照和系统诊断。交互式部署默认先在 `~/.config/nyxuri/backups/` 创建快照。
 
-> 旧版 Bash 用户需先运行新版引导，再用以下命令；旧版 `nyxniri update` 无法完成目录迁移。
+> 旧版 Bash 布局（v3.1 之前）的用户需先运行当前引导入口，再用以下命令。
 
 ---
 
-## 插件动词
+## 插件管理
 
 | 指令 | 作用 |
 | :--- | :--- |
-| `nyxuri list [插件]` | 插件全景（开关状态 × 当前形态），或单个插件详情 |
-| `nyxuri on <插件> [--form <形态>]` | 启用插件（先披露依赖与缺失包），等价 `enable`；`--preset` 为 deprecated 别名 |
+| `nyxuri list [插件]` | 列出插件的开关状态和当前形态，或查看单个插件详情 |
+| `nyxuri on <插件> [--form <形态>]` | 启用插件（先披露依赖与缺失包），等价 `enable` |
 | `nyxuri off <插件> [--cascade]` | 停用插件——自定义文件收存、受管文件抹净，等价 `disable` |
-| `nyxuri use <插件> [list\|<形态>\|save\|edit\|delete\|slots\|slot <轴> <变体>]` | 切换 / 管理形态（详见 [形态与槽位轴](Forms-zh)）；`preset` 命令为 deprecated 别名 |
+| `nyxuri use <插件> [list\|<形态>\|save\|edit\|delete\|slots\|slot <轴> <变体>]` | 切换 / 管理形态（详见 [形态与槽位轴](Forms-zh)） |
 | `nyxuri doctor [插件]` | 插件三态对账（`Synced` / `Drifted` / `Ghost`）+ 系统体检 |
+| `nyxuri add <git-url[#subpath]\|local-dir\|repo/plugin> [--path <subpath>] [--ref <branch>] [--enable]` | 安装第三方插件：克隆 → 校验 → 落位 `~/.local/share/nyxuri/plugins/` → 记录来源；不执行包内代码、无 hook、无 sudo |
+| `nyxuri remove <插件> [-y]` | 移除第三方插件及其受管文件 / 来源记录 |
+| `nyxuri update <插件> [-y] \| --check [<插件>] \| --all [-y]` | 更新第三方插件；`--check` 预览，拒绝非 fast-forward，校验失败自动回退 |
+| `nyxuri repo <list\|add\|edit\|remove\|enable\|disable\|refresh\|browse>` | 管理插件仓库并离线浏览其目录 |
 
 桌面上一切皆插件——壁纸也是：`nyxuri on wallpapers` 部署内置 fallback 到
 `~/Pictures/Wallpapers`；完整视频包属用户内容，用 `plugins/wallpapers/hooks/install-pack` 安装。
@@ -26,7 +30,7 @@
 | `nyxuri install [full\|config]` | 旧式整装流水线（配置 + 壁纸插件 + 钩子重放），或只同步配置 |
 | `nyxuri update [--force\|--no-deploy] [--to <tag\|commit>]` | 更新源码，强制部署或跳过；`--to` 锁定版本 |
 | `nyxuri theme [toggle\|dark\|light\|sync\|status]` | 切换或同步系统深浅主题 |
-| `nyxuri shell [get\|set <noctalia\|nyxuri-shell> [bin_path]\|switch [<目标> [bin_path]]\|status]` | 查看或热切换桌面外壳插槽（实验性） |
+| `nyxuri shell [get\|set <noctalia\|nyxuri-shell> [bin_path]\|switch [<目标> [bin_path]]\|restart\|deps [-y]\|status]` | 查看或热切换桌面外壳插槽；`restart` 硬重启当前运行外壳；`deps` 检查/补装运行依赖（实验性） |
 
 ---
 
@@ -63,22 +67,26 @@
 
 ---
 
-## 已处决的旧名（KM3.5）
+## 已移除的旧命令（KM3.5）
 
-`deploy` `backup` `restore` `remove` `purge` `recommended` `apps` `wp` `wallpapers`
+`deploy` `backup` `restore` `purge` `recommended` `apps` `wp` `wallpapers`
 `report` 与模块动词 `greeter` `fcitx` `gtk` `fisher` 已全部退役——调用即未知命令。
 请改用插件动词（`on` / `off` / `use`）与状态动词（`snapshot` / `rollback` / `uninstall`）。
+带插件参数的 `update` 与 `remove` 现属上方第三方插件动词；`preset` 与 `--preset` 已退役，分别由 `use` / `--form` 取代。
 
 ---
 
-## 终端速查手册 nyxhelp
+## Fish 终端助手
 
-`nyxhelp` 是基于 `fzf` 的简明速查，覆盖 CLI、Shell 助手和核心快捷键：
+定义于 `plugins/fish/config.fish`：
 
 | 指令 | 作用 |
 | :--- | :--- |
-| `nyxhelp` | 双栏交互式速查菜单 |
-| `nyxhelp keys` | Niri 快捷键 |
-| `nyxhelp proxy` | 代理控制（`proxy_on [port]`、`proxy_off`、`proxy_status`） |
-| `nyxhelp pkg` | 包管理快捷指令（`up`、`in`、`se`、`un`、`clean`） |
-| `nyxhelp all` | 完整速查手册 |
+| `proxy_on [port\|addr]` | 开启终端代理（默认 `127.0.0.1:7890`） |
+| `proxy_off` | 清除代理环境变量 |
+| `proxy_status` | 检查代理环境变量、连通性与 IP 归属 |
+| `up` / `update` | `nyxuri pkg upgrade` 快捷入口 |
+| `in [pkg]` | 安装软件包；无参数时自动打开 `se` |
+| `se [keyword]` | 模糊搜索并安装软件包（支持 `aur` / `pac` 前缀） |
+| `un [keyword]` | 模糊搜索并卸载已安装包 |
+| `clean [-n]` | `nyxuri clean` 快捷入口（`-n` 仅预览） |

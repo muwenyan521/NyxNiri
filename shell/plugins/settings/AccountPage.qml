@@ -4,14 +4,15 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Window
-import "../wallpaper"
+import Quickshell
 import "../../commons/WallpaperSource.js" as WallpaperSource
+import "../../commons/SidebarPolicy.js" as SidebarPolicy
 import qs.commons
 import qs.ui
 import qs.services
-import qs.app
 import qs.commons.i18n
-import qs.ui
+import qs.ui.m3 as M3
+import qs.ui.preferences
 
 // Account page (M3 rebuild): NexusPageBase scaffold + AccountProfileHeader
 // hero, then Language / Bluetooth / Keyboard shortcuts / Personalization
@@ -31,8 +32,7 @@ NexusPageBase {
     property bool presentationActive: false
     signal navigateRequested(string pageId)
 
-    onPresentationActiveChanged: SystemIdentityService.setUptimeConsumer("account-page",
-                                                                         root.presentationActive)
+    onPresentationActiveChanged: SystemIdentityService.setUptimeConsumer("account-page", root.presentationActive)
     Component.onDestruction: SystemIdentityService.setUptimeConsumer("account-page", false)
 
     function closeChildWindows() {
@@ -41,9 +41,38 @@ NexusPageBase {
     }
 
     readonly property var languageOptions: I18nService.supportedLanguages.map(lang => ({
-        "label": lang.label,
-        "value": lang.code
-    }))
+                "label": lang.label,
+                "value": lang.code
+            }))
+    readonly property var hotCornerIds: ["top-left", "top-right", "bottom-left", "bottom-right"]
+    readonly property var hotCornerLabels: ({
+            "top-left": I18n.tr("Top left"),
+            "top-right": I18n.tr("Top right"),
+            "bottom-left": I18n.tr("Bottom left"),
+            "bottom-right": I18n.tr("Bottom right")
+        })
+    readonly property var hotCornerActionOptions: {
+        const options = [
+            {
+                "value": "disabled",
+                "label": I18n.tr("Disabled")
+            },
+            {
+                "value": "overview",
+                "label": I18n.tr("Overview")
+            }
+        ];
+        if (CompositorDriver.supportsSpreadOverview) {
+            options.push({
+                "value": "spread",
+                "label": I18n.tr("Window spread")
+            });
+        }
+        return options.concat(SidebarPolicy.configTargetEntries().map(entry => ({
+            "value": entry.id,
+            "label": I18n.tr(entry.label)
+        })));
+    }
     readonly property var colorModeOptions: [
         {
             "label": I18n.tr("Light"),
@@ -59,16 +88,13 @@ NexusPageBase {
     // trailing cell or dead side space. The tile width is derived from the
     // row, never capped — the old 152px cap was tuned for a ~450px card and
     // broke apart inside the 800px Nexus column.
-    readonly property int wallpaperColumns: wallpaperGrid.width >= 640 ? 6 : 3
-    readonly property real wallpaperPreviewWidth: (wallpaperGrid.width - (wallpaperColumns - 1)
-                                                   * NexusStyle.padding.small) / wallpaperColumns
+    readonly property int wallpaperColumns: wallpaperGrid.width >= M3Tokens.dp(640) ? 6 : 3
+    readonly property real wallpaperPreviewWidth: (wallpaperGrid.width - (wallpaperColumns - 1) * M3Tokens.spacing.small) / wallpaperColumns
     readonly property real wallpaperPreviewHeight: Math.round(root.wallpaperPreviewWidth / 1.25)
     readonly property var pairedBluetoothDevices: {
         const result = [];
         const seen = {};
-        const groups = [BluetoothService.connectedDevices.filter(device => device.paired || device.bonded
-                                                                           || device.trusted),
-                        BluetoothService.pairedDevices];
+        const groups = [BluetoothService.connectedDevices.filter(device => device.paired || device.bonded || device.trusted), BluetoothService.pairedDevices];
         for (const group of groups) {
             for (const device of group) {
                 const key = String(device.address || device.id || device.name || "");
@@ -82,10 +108,12 @@ NexusPageBase {
     }
     readonly property var wallpaperChoices: {
         const values = [];
-        const current = WallpaperService.currentWallpaper;
+        const wp = ActionGateway.wallpaperHost;
+        const current = wp ? wp.currentWallpaper : "";
         if (current)
             values.push(current);
-        for (const path of WallpaperService.wallpapers) {
+        const wps = wp ? (wp.wallpapers || []) : [];
+        for (const path of wps) {
             if (values.indexOf(path) < 0)
                 values.push(path);
             if (values.length >= 6)
@@ -127,17 +155,7 @@ NexusPageBase {
     }
 
     function networkStatusIcon() {
-        if (NetworkService.wifiConnecting)
-            return "wifi_find";
-        if (!NetworkService.available || !NetworkService.connected)
-            return "wifi_off";
-        if (NetworkService.activeNetwork && NetworkService.activeNetwork.type === "wired")
-            return "settings_ethernet";
-        if (NetworkService.signalStrength >= 70)
-            return "signal_wifi_4_bar";
-        if (NetworkService.signalStrength >= 35)
-            return "network_wifi_2_bar";
-        return "network_wifi_1_bar";
+        return NetworkService.wifiMaterialSymbol;
     }
 
     function networkStatusText() {
@@ -157,8 +175,7 @@ NexusPageBase {
             return "";
         if (NetworkService.activeNetwork && NetworkService.activeNetwork.type === "wired")
             return I18n.tr("Connected, wired");
-        return NetworkService.activeWifi && NetworkService.activeWifi.isSecure ? I18n.tr("Connected, secure") :
-                                                                                 I18n.tr("Connected, open");
+        return NetworkService.activeWifi && NetworkService.activeWifi.isSecure ? I18n.tr("Connected, secure") : I18n.tr("Connected, open");
     }
 
     // Connected group row for one paired device — the atom suite has no
@@ -169,7 +186,7 @@ NexusPageBase {
         required property var modelData
 
         Layout.fillWidth: true
-        implicitHeight: deviceContent.implicitHeight + NexusStyle.padding.medium * 2
+        implicitHeight: Math.max(M3Tokens.dp(64), deviceContent.implicitHeight + M3Tokens.padding.medium * 2)
 
         RowLayout {
             id: deviceContent
@@ -177,39 +194,41 @@ NexusPageBase {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: NexusStyle.padding.largeIncreased
-            anchors.rightMargin: NexusStyle.padding.largeIncreased
-            spacing: NexusStyle.padding.small
+            anchors.leftMargin: M3Tokens.padding.largeIncreased
+            anchors.rightMargin: M3Tokens.padding.largeIncreased
+            spacing: M3Tokens.spacing.medium
 
             MaterialSymbol {
-                iconSize: NexusStyle.icon.medium
+                iconSize: M3Tokens.size.iconM
                 fill: 1
                 text: root.bluetoothIcon(deviceRow.modelData)
-                color: Appearance.m3colors.m3primary
+                color: M3Tokens.color.m3primary
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 0
+                spacing: M3Tokens.dp(2)
 
                 StyledText {
                     Layout.fillWidth: true
                     text: deviceRow.modelData.name || I18n.tr("Unnamed device")
-                    color: Appearance.m3colors.m3onSurface
-                    font.pixelSize: NexusStyle.font.bodyMedium
+                    color: M3Tokens.color.m3onSurface
+                    font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.baseline.bodyLarge.size)
                     elide: Text.ElideRight
                 }
 
                 StyledText {
                     Layout.fillWidth: true
                     text: root.bluetoothState(deviceRow.modelData)
-                    color: Appearance.m3colors.m3outline
-                    font.pixelSize: NexusStyle.font.labelSmall
+                    color: M3Tokens.color.m3onSurfaceVariant
+                    font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.baseline.bodySmall.size)
                     elide: Text.ElideRight
                 }
             }
 
-            ActionButton {
+            M3.Button {
+                size: "xs"
+                variant: deviceRow.modelData.connected ? "tonal" : "filled"
                 text: root.bluetoothActionText(deviceRow.modelData)
                 enabled: BluetoothService.enabled && !BluetoothService.busy
                 onClicked: root.bluetoothAction(deviceRow.modelData)
@@ -219,16 +238,15 @@ NexusPageBase {
                 Layout.preferredWidth: moreButton.implicitWidth
                 Layout.preferredHeight: moreButton.implicitHeight
 
-                IconButton {
+                M3.IconButton {
                     id: moreButton
 
                     anchors.fill: parent
+                    size: "xs"
+                    variant: "standard"
                     enabled: !BluetoothService.busy
-                    iconName: "more_horiz"
-                    iconSize: NexusStyle.icon.medium
-                    iconColor: Appearance.m3colors.m3onSurfaceVariant
-                    accessibleName: I18n.tr("More options for %1").arg(deviceRow.modelData.name || I18n.tr(
-                                                                           "Unnamed device"))
+                    icon: "more_horiz"
+                    accessibleName: I18n.tr("More options for %1").arg(deviceRow.modelData.name || I18n.tr("Unnamed device"))
                     onClicked: forgetMenu.open()
                 }
 
@@ -252,15 +270,16 @@ NexusPageBase {
 
     Component.onCompleted: {
         SystemIdentityService.setUptimeConsumer("account-page", root.presentationActive);
-        if (WallpaperService.wallpapers.length === 0 && !WallpaperService.scanning)
-            WallpaperService.scan();
+        const wp = ActionGateway.wallpaperHost;
+        if (wp && (wp.wallpapers || []).length === 0 && !wp.scanning && wp.scan)
+            wp.scan();
     }
 
     ColumnLayout {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        anchors.top: parent ? parent.top : undefined
         width: root.cappedWidth
-        spacing: NexusStyle.padding.extraSmall / 2
+        spacing: M3Tokens.dp(2)
 
         // Hero — profile banner, avatar, identity and network status.
         AccountProfileHeader {
@@ -268,13 +287,28 @@ NexusPageBase {
 
             Layout.fillWidth: true
             wallpaperIsImage: WallpaperSource.isImage(wallpaperPath)
-            wallpaperComponent: ProfileWallpaper {
-                sourcePath: accountHeader.wallpaperPath
-                previewPath: accountHeader.previewWallpaperPath
+            wallpaperComponent: Component {
+                Item {
+                    id: pwRoot
+                    property string sourcePath: accountHeader.wallpaperPath
+                    property string previewPath: accountHeader.previewWallpaperPath
+                    readonly property bool ready: !WallpaperSource.isImage(sourcePath) || pwImage.status === Image.Ready || pwImage.status === Image.Null
+
+                    Image {
+                        id: pwImage
+                        anchors.fill: parent
+                        source: WallpaperSource.isImage(pwRoot.sourcePath) ? Paths.fileUrl(pwRoot.sourcePath) : ""
+                        sourceSize: Qt.size(Math.max(1, Math.ceil(width * Screen.devicePixelRatio)), Math.max(1, Math.ceil(height * Screen.devicePixelRatio)))
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                        visible: source !== ""
+                    }
+                }
             }
-            wallpaperPath: bannerEditor.source
+            wallpaperPath: bannerEditor.source || PersonalizationConfig.wallpaperPath || (ActionGateway.wallpaperHost ? ActionGateway.wallpaperHost.currentWallpaper : "")
             previewWallpaperPath: bannerEditor.previewSource
-            colorWallpaper: WallpaperService.isColorSource(wallpaperPath)
+            colorWallpaper: WallpaperSource.isSolid(wallpaperPath)
             avatarUrl: AvatarService.avatarUrl
             fallbackAvatarUrl: Paths.fileUrl(Paths.defaultAvatar)
             accountIdentity: SystemIdentityService.accountIdentity
@@ -288,7 +322,7 @@ NexusPageBase {
             onBannerFileActivated: bannerEditor.chooseFile()
             onBannerColorActivated: bannerEditor.chooseColor()
             onBannerCleared: bannerEditor.clear()
-            onAvatarActivated: avatarPicker.openAt(avatarPicker.picturesDir)
+            onAvatarActivated: avatarPicker.openAt("")
             onNetworkActivated: root.navigateRequested("network")
         }
 
@@ -323,8 +357,7 @@ NexusPageBase {
             id: bluetoothToggle
 
             first: true
-            text: BluetoothService.enabled ? I18n.tr("Bluetooth") : I18n.tr(
-                                                 "Turn on Bluetooth to connect devices")
+            text: BluetoothService.enabled ? I18n.tr("Bluetooth") : I18n.tr("Turn on Bluetooth to connect devices")
             checked: BluetoothService.enabled
             enabled: BluetoothService.available && !BluetoothService.busy
             onToggled: BluetoothService.setBluetoothEnabled(checked)
@@ -344,16 +377,16 @@ NexusPageBase {
         ConnectedRect {
             Layout.fillWidth: true
             visible: BluetoothService.enabled && root.pairedBluetoothDevices.length === 0
-            implicitHeight: noDevicesLabel.implicitHeight + NexusStyle.padding.medium * 2
+            implicitHeight: noDevicesLabel.implicitHeight + M3Tokens.padding.medium * 2
 
             StyledText {
                 id: noDevicesLabel
 
                 anchors.centerIn: parent
-                width: parent.width - NexusStyle.padding.largeIncreased * 2
+                width: parent.width - M3Tokens.padding.largeIncreased * 2
                 text: I18n.tr("No paired devices")
-                color: Appearance.m3colors.m3onSurfaceVariant
-                font.pixelSize: NexusStyle.font.bodyMedium
+                color: M3Tokens.color.m3onSurfaceVariant
+                font.pixelSize: M3Tokens.scaledSize(M3Tokens.type.baseline.bodyMedium.size)
                 horizontalAlignment: Text.AlignHCenter
             }
         }
@@ -373,8 +406,10 @@ NexusPageBase {
             id: shortcutsRow
 
             first: true
-            text: I18n.tr("Configure shortcuts")
-            onClicked: root.navigateRequested("shortcuts")
+            last: true
+            text: I18n.tr("Shortcut map")
+            trailingIcon: "open_in_new"
+            onClicked: ShortcutMapService.open(root.parentModal ? root.parentModal.screen : null)
 
             SettingsSearchAnchor {
                 target: shortcutsRow
@@ -382,11 +417,33 @@ NexusPageBase {
             }
         }
 
-        PreferenceAction {
-            last: true
-            text: I18n.tr("Shortcut map")
-            trailingIcon: "open_in_new"
-            onClicked: ShortcutMapService.open(root.parentModal ? root.parentModal.screen : null)
+        // Hot corners
+        PreferenceHeader {
+            id: hotCornersHeader
+            text: I18n.tr("Hot corners")
+
+            SettingsSearchAnchor {
+                target: hotCornersHeader
+                anchorId: "account.section.hot-corners"
+            }
+        }
+
+        Repeater {
+            model: root.hotCornerIds
+
+            delegate: PreferenceSelect {
+                required property string modelData
+
+                first: modelData === "top-left"
+                last: modelData === "bottom-right"
+                label: root.hotCornerLabels[modelData]
+                model: root.hotCornerActionOptions
+                currentValue: PersonalizationConfig.hotCornerActions[modelData] ?? "disabled"
+                inputRegionService: PopupInputRegionService
+                modified: (PersonalizationConfig.hotCornerActions[modelData] ?? "disabled") !== (modelData === "top-left" ? "overview" : "disabled")
+                onSelected: value => PersonalizationConfig.setHotCornerAction(modelData, String(value))
+                onResetRequested: PersonalizationConfig.setHotCornerAction(modelData, modelData === "top-left" ? "overview" : "disabled")
+            }
         }
 
         // Personalization
@@ -399,7 +456,7 @@ NexusPageBase {
 
             first: true
             Layout.fillWidth: true
-            implicitHeight: wallpaperGrid.implicitHeight + NexusStyle.padding.medium * 2
+            implicitHeight: wallpaperGrid.implicitHeight + M3Tokens.padding.medium * 2
 
             SettingsSearchAnchor {
                 target: wallpaperGridRow
@@ -412,84 +469,89 @@ NexusPageBase {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: NexusStyle.padding.largeIncreased
-                anchors.rightMargin: NexusStyle.padding.largeIncreased
+                anchors.leftMargin: M3Tokens.padding.largeIncreased
+                anchors.rightMargin: M3Tokens.padding.largeIncreased
                 columns: root.wallpaperColumns
-                columnSpacing: NexusStyle.padding.small
-                rowSpacing: NexusStyle.padding.small
+                columnSpacing: M3Tokens.spacing.small
+                rowSpacing: M3Tokens.spacing.small
 
                 Repeater {
                     model: root.wallpaperChoices
 
-                    delegate: RippleButton {
+                    delegate: M3.Surface {
                         id: wallpaperChoice
 
                         required property string modelData
+                        readonly property bool isCurrent: (ActionGateway.wallpaperHost ? ActionGateway.wallpaperHost.currentWallpaper : "") === wallpaperChoice.modelData
 
                         Layout.preferredWidth: root.wallpaperPreviewWidth
                         Layout.preferredHeight: root.wallpaperPreviewHeight
-                        padding: 0
-                        buttonRadius: NexusStyle.rounding.medium
-                        containerColor: Appearance.m3colors.m3surfaceContainer
-                        hoverStateLayerOpacity: 0
-                        pressedStateLayerOpacity: Appearance.interaction.pressedStateLayerOpacity
-                        rippleColor: Appearance.m3colors.m3onSurface
-                        Accessible.name: I18n.tr("Use wallpaper %1").arg(WallpaperService.basename(modelData))
-                        onClicked: WallpaperService.setWallpaper(modelData)
+                        radius: wpMouse.pressed ? M3Tokens.shape.small : M3Tokens.innerRadius(M3Tokens.shape.largeIncreased, M3Tokens.padding.small)
+                        surfaceColor: WallpaperSource.isSolid(wallpaperChoice.modelData) ? wallpaperChoice.modelData : M3Tokens.color.m3surfaceContainerHigh
+                        Accessible.name: I18n.tr("Use wallpaper %1").arg(modelData.split("/").pop())
 
-                        backgroundContent: Rectangle {
+                        Image {
+                            id: wallpaperImage
+
                             anchors.fill: parent
-                            radius: NexusStyle.rounding.medium
-                            color: WallpaperService.isColorSource(wallpaperChoice.modelData)
-                                   ? wallpaperChoice.modelData : Appearance.m3colors.m3surfaceContainer
-
-                            Image {
-                                id: wallpaperImage
-
-                                anchors.fill: parent
-                                source: WallpaperService.isImagePath(wallpaperChoice.modelData)
-                                        ? Paths.fileUrl(wallpaperChoice.modelData) : ""
-                                sourceSize: Qt.size(Math.max(1, Math.ceil(width * Screen.devicePixelRatio * 2)),
-                                                    Math.max(1, Math.ceil(height * Screen.devicePixelRatio
-                                                                          * 2)))
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: true
-                                smooth: false
-                                mipmap: false
-                                visible: source !== ""
-                                layer.enabled: true
-                                layer.effect: MultiEffect {
-                                    maskEnabled: true
-                                    maskSource: wallpaperMask
-                                    maskThresholdMin: 0.5
-                                    maskSpreadAtMin: 1
-                                }
-                            }
-
-                            Rectangle {
-                                id: wallpaperMask
-
-                                anchors.fill: parent
-                                radius: NexusStyle.rounding.medium
-                                color: Appearance.m3colors.m3scrim
-                                visible: false
-                                layer.enabled: true
-                            }
-
-                            // Current-wallpaper selection ring: a 2px inset
-                            // primary stroke that rides above the tile.
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: NexusStyle.rounding.medium
-                                color: "transparent"
-                                border.width: 2
-                                border.color: Appearance.m3colors.m3primary
-                                visible: WallpaperService.currentWallpaper === wallpaperChoice.modelData
+                            source: WallpaperSource.isImage(wallpaperChoice.modelData) ? Paths.fileUrl(wallpaperChoice.modelData) : ""
+                            sourceSize: Qt.size(Math.max(1, Math.ceil(width * Screen.devicePixelRatio)), Math.max(1, Math.ceil(height * Screen.devicePixelRatio)))
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            smooth: false
+                            mipmap: false
+                            visible: source !== ""
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                maskEnabled: true
+                                maskSource: wallpaperMask
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1
                             }
                         }
 
-                        contentItem: Item {}
+                        Rectangle {
+                            id: wallpaperMask
+
+                            anchors.fill: parent
+                            radius: wallpaperChoice.radius
+                            color: M3Tokens.color.m3scrim
+                            visible: false
+                            layer.enabled: true
+                        }
+
+                        M3.StateLayer {
+                            id: wpState
+                            anchors.fill: parent
+                            color: M3Tokens.color.m3onSurface
+                            hovered: wpMouse.containsMouse
+                            pressed: wpMouse.pressed
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: wallpaperChoice.radius
+                            color: "transparent"
+                            border.width: M3Tokens.dp(2)
+                            border.color: M3Tokens.color.m3primary
+                            visible: wallpaperChoice.isCurrent
+                        }
+
+                        MouseArea {
+                            id: wpMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onPressed: mouse => wpState.startRipple(mouse.x, mouse.y)
+                            onReleased: wpState.finishRipple()
+                            onCanceled: wpState.finishRipple()
+                            onClicked: {
+                                const wp = ActionGateway.wallpaperHost;
+                                if (wp)
+                                    wp.setWallpaper(wallpaperChoice.modelData);
+                            }
+                        }
                     }
                 }
 
@@ -498,14 +560,14 @@ NexusPageBase {
                     Layout.fillWidth: true
                     Layout.preferredHeight: root.wallpaperPreviewHeight
                     visible: root.wallpaperChoices.length === 0
-                    radius: NexusStyle.rounding.medium
-                    color: Appearance.m3colors.m3surfaceContainerHighest
+                    radius: M3Tokens.shape.medium
+                    color: M3Tokens.color.m3surfaceContainerHighest
 
                     MaterialSymbol {
                         anchors.centerIn: parent
-                        text: WallpaperService.scanning ? "progress_activity" : "wallpaper"
-                        iconSize: NexusStyle.icon.medium
-                        color: Appearance.m3colors.m3onSurfaceVariant
+                        text: (ActionGateway.wallpaperHost && ActionGateway.wallpaperHost.scanning) ? "progress_activity" : "wallpaper"
+                        iconSize: M3Tokens.size.iconM
+                        color: M3Tokens.color.m3onSurfaceVariant
                     }
                 }
             }
@@ -541,15 +603,62 @@ NexusPageBase {
             parentModal: root.parentModal
         }
 
-        FilePickerWindow {
+        Item {
             id: avatarPicker
 
-            parentModal: root.parentModal
-            requiresParentWindow: true
-            dialogTitle: I18n.tr("Choose avatar")
-            onAccepted: (path, isDirectory) => {
-                if (!isDirectory)
-                    AvatarService.setAvatar(path);
+            property bool requested: false
+            property string pendingPath: ""
+
+            function openAt(path) {
+                pendingPath = String(path || "");
+                requested = true;
+                if (avatarPickerLoader.item) {
+                    const target = pendingPath;
+                    pendingPath = "";
+                    avatarPickerLoader.item.openAt(target);
+                }
+            }
+
+            function dismiss() {
+                pendingPath = "";
+                if (avatarPickerLoader.item)
+                    avatarPickerLoader.item.dismiss();
+                requested = false;
+            }
+
+            LazyLoader {
+                id: avatarPickerLoader
+
+                active: avatarPicker.requested
+                onItemChanged: {
+                    if (item && avatarPicker.requested) {
+                        const target = avatarPicker.pendingPath;
+                        avatarPicker.pendingPath = "";
+                        item.openAt(target);
+                    }
+                }
+
+                FilePickerWindow {
+                    parentModal: root.parentModal
+                    requiresParentWindow: true
+                    dialogTitle: I18n.tr("Choose avatar")
+                    onAccepted: (path, isDirectory) => {
+                        if (!isDirectory)
+                            AvatarService.setAvatar(path);
+                        Qt.callLater(() => {
+                            avatarPicker.requested = false;
+                        });
+                    }
+                    onRejected: Qt.callLater(() => {
+                        avatarPicker.requested = false;
+                    })
+                    onVisibleChanged: {
+                        if (!visible)
+                            Qt.callLater(() => {
+                                avatarPicker.requested = false;
+                            });
+                    }
+                }
             }
         }
     }

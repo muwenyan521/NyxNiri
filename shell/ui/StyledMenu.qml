@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import qs.commons
+import qs.ui
+import qs.ui.m3 as M3
 
 Menu {
     id: root
@@ -23,21 +25,36 @@ Menu {
     }
 
     enter: Transition {
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: Appearance.animation.expressiveFastEffects.duration
-            easing.type: Easing.OutCubic
+        ParallelAnimation {
+            M3.EffectsAnim {
+                property: "opacity"
+                from: 0
+                to: 1
+                speed: M3Motion.fast
+            }
+            M3.SpatialAnim {
+                property: "scale"
+                from: 0.94
+                to: 1
+                speed: M3Motion.fast
+            }
         }
     }
     exit: Transition {
-        NumberAnimation {
-            property: "opacity"
-            from: 1
-            to: 0
-            duration: Appearance.animation.expressiveFastEffects.duration
-            easing.type: Easing.InCubic
+        ParallelAnimation {
+            M3.EffectsAnim {
+                property: "opacity"
+                from: 1
+                to: 0
+                speed: M3Motion.fast
+            }
+            M3.SpatialAnim {
+                property: "scale"
+                from: 1
+                to: 0.94
+                speed: M3Motion.fast
+                exiting: true
+            }
         }
     }
 }

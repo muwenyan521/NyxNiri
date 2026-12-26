@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import qs.commons
 import qs.ui
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 TabButton {
     id: root
@@ -9,11 +11,7 @@ TabButton {
     required property string buttonText
     required property string buttonIcon
 
-    readonly property int tabMargin: 3
-    readonly property color transparentSurface: Appearance.transparentize(
-                                                    Appearance.colors.colSurfaceContainer, 1)
-    readonly property color hoverSurface: Appearance.applyAlpha(Appearance.colors.colOnSurface, checked ? 0 :
-                                                                                                          0.05)
+    readonly property int tabMargin: NexusStyle.padding.extraSmall
 
     implicitHeight: 48
     padding: 0
@@ -25,22 +23,22 @@ TabButton {
 
         anchors.fill: parent
         anchors.margins: root.tabMargin
-        radius: Appearance.rounding.normal
-        color: pointerArea.containsMouse ? root.hoverSurface : root.transparentSurface
+        radius: NexusStyle.rounding.large
+        color: "transparent"
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Appearance.animation.expressiveDefaultEffects.duration
-                easing.type: Appearance.animation.expressiveDefaultEffects.type
-                easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
-            }
+        StateLayer {
+            anchors.fill: parent
+            layerRadius: buttonBackground.radius
+            hovered: pointerArea.containsMouse && !root.checked
+            pressed: pointerArea.pressed
+            color: Appearance.m3colors.m3onSurface
         }
 
         RippleEffect {
             id: rippleEffect
 
             anchors.fill: parent
-            color: Appearance.colors.colOnSurface
+            color: Appearance.m3colors.m3onSurface
             shapeRadius: buttonBackground.radius
         }
     }
@@ -57,26 +55,22 @@ TabButton {
             color: root.checked ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
 
             Behavior on color {
-                ColorAnimation {
-                    duration: Appearance.animation.expressiveDefaultEffects.duration
-                    easing.type: Appearance.animation.expressiveDefaultEffects.type
-                    easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
+                M3.ColorAnim {
+                    speed: M3Motion.normal
                 }
             }
         }
 
-        Text {
+        StyledText {
             anchors.verticalCenter: parent.verticalCenter
             text: root.buttonText
             color: root.checked ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
             font.family: Fonts.ui
-            font.pixelSize: 13
+            font.pixelSize: NexusStyle.font.bodySmall
 
             Behavior on color {
-                ColorAnimation {
-                    duration: Appearance.animation.expressiveDefaultEffects.duration
-                    easing.type: Appearance.animation.expressiveDefaultEffects.type
-                    easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
+                M3.ColorAnim {
+                    speed: M3Motion.normal
                 }
             }
         }

@@ -1,10 +1,13 @@
 import QtQuick
-import qs.app
 import QtQuick.Layouts
 import qs.commons
 import qs.ui
 import qs.services
 import qs.commons.i18n
+import "../../../commons/SidebarPolicy.js" as SidebarPolicy
+import "./weather"
+import qs.ui.m3 as M3
+import qs.ui.legacy
 
 Item {
     id: root
@@ -12,43 +15,55 @@ Item {
     signal imageSelectionRequested(bool forAvatar)
     signal bannerColorRequested
 
+    property string roleId: "dashboard"
     property string screenName: ""
     property bool foreground: false
     property bool presentationActive: false
     property var weatherSourceOverride: null
-    readonly property string activeView: WidgetState.dashboardSidebarView
-    readonly property var activeViewLoader: activeView === "weather" ? weatherLoader : infoLoader
-    readonly property bool readyForPresentation: activeViewLoader.active && activeViewLoader.status
-                                                 === Loader.Ready && activeViewLoader.item !== null
-    readonly property int instantiatedViewCount: {
-        return (infoLoader.item ? 1 : 0) + (weatherLoader.item ? 1 : 0);
-    }
+    readonly property string activeView: WidgetState.sidebarView(root.roleId) || SidebarPolicy.defaultView(root.roleId)
+    readonly property bool isInfoView: !SidebarPolicy.viewPrimaryOnly(root.roleId, root.activeView)
+    readonly property bool readyForPresentation: isInfoView ? (profileLoader.active && profileLoader.status === Loader.Ready && profileLoader.item !== null) : (weatherLoader.active && weatherLoader.status === Loader.Ready && weatherLoader.item !== null)
+    readonly property int instantiatedViewCount: (profileLoader.item ? 1 : 0) + (weatherLoader.item ? 1 : 0)
     readonly property var weatherView: weatherLoader.item
+    readonly property real desiredPrimaryHeight: Math.ceil(52 + NexusStyle.spacing.medium + (isInfoView ? (profileLoader.item ? profileLoader.item.implicitHeight : 200) : 620))
+
+    onForegroundChanged: {
+        const activeInfo = root.foreground && root.isInfoView;
+        SystemIdentityService.setUptimeConsumer("left-sidebar-info:" + root.screenName, activeInfo);
+        if (activeInfo) {
+            NotificationService.hideAllPopups();
+            NotificationService.markAllRead();
+            TimeService.refreshNow();
+        }
+    }
+    onIsInfoViewChanged: {
+        const activeInfo = root.foreground && root.isInfoView;
+        SystemIdentityService.setUptimeConsumer("left-sidebar-info:" + root.screenName, activeInfo);
+        if (activeInfo) {
+            NotificationService.hideAllPopups();
+            NotificationService.markAllRead();
+            TimeService.refreshNow();
+        }
+    }
+    Component.onCompleted: SystemIdentityService.setUptimeConsumer("left-sidebar-info:" + root.screenName, root.foreground && root.isInfoView)
+    Component.onDestruction: SystemIdentityService.setUptimeConsumer("left-sidebar-info:" + root.screenName, false)
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Appearance.spacing.panelPadding
-        spacing: Appearance.spacing.panelPadding
+        spacing: NexusStyle.spacing.medium
 
         Item {
             id: tabToolbar
 
-            readonly property var tabs: [
-                {
-                    id: "info",
-                    icon: "info",
-                    label: I18n.tr("Information")
-                },
-                {
-                    id: "weather",
-                    icon: "cloud",
-                    label: I18n.tr("Weather")
-                }
-            ]
-            readonly property int currentIndex: Math.max(0, tabs.findIndex(tab => tab.id
-                                                                                  === WidgetState.dashboardSidebarView))
-            readonly property real buttonWidth: 112
-            readonly property real targetLeft: Appearance.spacing.small + currentIndex * buttonWidth
+            readonly property var tabs: SidebarPolicy.views(root.roleId).map(view => ({
+                id: view.id,
+                icon: view.icon,
+                label: I18n.tr(view.label)
+            }))
+            readonly property int currentIndex: Math.max(0, tabs.findIndex(tab => tab.id === root.activeView))
+            readonly property real buttonWidth: 116
+            readonly property real trackPadding: NexusStyle.padding.extraSmall
+            readonly property real targetLeft: trackPadding + currentIndex * buttonWidth
             readonly property real targetRight: targetLeft + buttonWidth
             property real leftFast: targetLeft
             property real leftSlow: targetLeft
@@ -56,8 +71,8 @@ Item {
             property real rightSlow: targetRight
 
             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
-            Layout.preferredWidth: buttonWidth * tabs.length + Appearance.spacing.small * 2
-            Layout.preferredHeight: 56
+            Layout.preferredWidth: buttonWidth * tabs.length + trackPadding * 2
+            Layout.preferredHeight: 48
 
             Behavior on leftFast {
                 NumberAnimation {
@@ -72,22 +87,20 @@ Item {
                 }
             }
             Behavior on leftSlow {
-                NumberAnimation {
-                    duration: 220
-                    easing.type: Easing.OutSine
+                M3.SpatialAnim {
+                    speed: M3Motion.fast
                 }
             }
             Behavior on rightSlow {
-                NumberAnimation {
-                    duration: 220
-                    easing.type: Easing.OutSine
+                M3.SpatialAnim {
+                    speed: M3Motion.fast
                 }
             }
 
             Rectangle {
                 anchors.fill: parent
-                radius: height / 2
-                color: BlurService.opaqueBackgroundColor(Appearance.m3colors.m3surfaceContainer)
+                radius: NexusStyle.rounding.full
+                color: Appearance.m3colors.m3surfaceContainer
             }
 
             Rectangle {
@@ -95,18 +108,18 @@ Item {
 
                 z: 1
                 x: Math.min(tabToolbar.leftFast, tabToolbar.leftSlow)
-                y: Appearance.spacing.small
+                y: tabToolbar.trackPadding
                 width: Math.max(tabToolbar.rightFast, tabToolbar.rightSlow) - x
-                height: parent.height - Appearance.spacing.small * 2
-                radius: height / 2
-                color: Appearance.colors.colSecondaryContainer
+                height: parent.height - tabToolbar.trackPadding * 2
+                radius: NexusStyle.rounding.full
+                color: Appearance.m3colors.m3secondaryContainer
             }
 
             Row {
                 z: 2
-                x: Appearance.spacing.small
-                y: Appearance.spacing.small
-                height: parent.height - Appearance.spacing.small * 2
+                x: tabToolbar.trackPadding
+                y: tabToolbar.trackPadding
+                height: parent.height - tabToolbar.trackPadding * 2
 
                 Repeater {
                     model: tabToolbar.tabs
@@ -115,42 +128,40 @@ Item {
                         id: tabButton
 
                         required property var modelData
-                        readonly property bool active: WidgetState.dashboardSidebarView === modelData.id
+                        readonly property bool active: root.activeView === modelData.id
 
                         width: tabToolbar.buttonWidth
                         height: parent.height
                         Accessible.role: Accessible.PageTab
                         Accessible.name: modelData.label
 
-                        Rectangle {
+                        StateLayer {
                             anchors.fill: parent
-                            radius: height / 2
-                            color: tabHover.containsMouse && !tabButton.active ? Appearance.applyAlpha(
-                                                                                     Appearance.colors.colOnSurface,
-                                                                                     0.05) : "transparent"
+                            layerRadius: NexusStyle.rounding.full
+                            hovered: tabHover.containsMouse && !tabButton.active
+                            pressed: tabHover.pressed && !tabButton.active
+                            color: Appearance.m3colors.m3onSurface
                         }
 
                         Row {
                             anchors.centerIn: parent
-                            spacing: Appearance.spacing.small
+                            spacing: NexusStyle.spacing.small
 
                             MaterialSymbol {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: tabButton.modelData.icon
-                                iconSize: 22
+                                iconSize: NexusStyle.icon.small
                                 fill: tabButton.active ? 1 : 0
-                                color: tabButton.active ? Appearance.colors.colOnSecondaryContainer :
-                                                          Appearance.colors.colOnSurfaceVariant
+                                color: tabButton.active ? Appearance.m3colors.m3onSecondaryContainer : Appearance.m3colors.m3onSurfaceVariant
                             }
 
-                            Text {
+                            StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: tabButton.modelData.label
-                                color: tabButton.active ? Appearance.colors.colOnSecondaryContainer :
-                                                          Appearance.colors.colOnSurfaceVariant
+                                color: tabButton.active ? Appearance.m3colors.m3onSecondaryContainer : Appearance.m3colors.m3onSurfaceVariant
                                 font.family: Fonts.ui
-                                font.pixelSize: Typography.bodyMedium.pixelSize
-                                font.weight: tabButton.active ? Font.DemiBold : Font.Medium
+                                font.pixelSize: NexusStyle.font.labelLarge
+                                font.weight: tabButton.active ? NexusStyle.font.labelLargeWeight : Font.Normal
                             }
                         }
 
@@ -160,7 +171,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: WidgetState.dashboardSidebarView = tabButton.modelData.id
+                            onClicked: WidgetState.setSidebarView(root.roleId, tabButton.modelData.id)
                         }
                     }
                 }
@@ -170,53 +181,49 @@ Item {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 onWheel: event => {
                     const delta = event.angleDelta.y < 0 ? 1 : -1;
-                    const next = (tabToolbar.currentIndex + delta + tabToolbar.tabs.length)
-                          % tabToolbar.tabs.length;
-                    WidgetState.dashboardSidebarView = tabToolbar.tabs[next].id;
+                    const next = (tabToolbar.currentIndex + delta + tabToolbar.tabs.length) % tabToolbar.tabs.length;
+                    WidgetState.setSidebarView(root.roleId, tabToolbar.tabs[next].id);
                 }
             }
         }
 
-        Rectangle {
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: "transparent"
-            radius: Appearance.rounding.large
 
             Loader {
-                id: infoLoader
+                id: profileLoader
 
                 property bool loadedOnce: false
 
-                anchors.fill: parent
-                active: root.activeView === "info" || loadedOnce
-                visible: active && root.activeView === "info"
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                active: root.isInfoView || loadedOnce
+                visible: active && root.isInfoView
                 asynchronous: true
-                sourceComponent: infoComponent
+                sourceComponent: profileComponent
                 onLoaded: loadedOnce = true
             }
 
             Loader {
                 id: weatherLoader
 
-                property bool loadedOnce: false
-
                 anchors.fill: parent
-                active: root.activeView === "weather" || loadedOnce
-                visible: active && root.activeView === "weather"
+                active: !root.isInfoView
+                visible: active
                 asynchronous: true
                 sourceComponent: weatherComponent
-                onLoaded: loadedOnce = true
             }
 
             Component {
-                id: infoComponent
+                id: profileComponent
 
-                InfoView {
+                ProfileHeaderCard {
+                    width: parent ? parent.width : 0
+                    screenName: root.screenName
                     onBannerColorRequested: root.bannerColorRequested()
                     onImageSelectionRequested: forAvatar => root.imageSelectionRequested(forAvatar)
-                    screenName: root.screenName
-                    foreground: root.foreground && root.activeView === "info"
                 }
             }
 
@@ -225,8 +232,8 @@ Item {
 
                 WeatherView {
                     weatherSourceOverride: root.weatherSourceOverride
-                    foreground: root.foreground && root.activeView === "weather"
-                    presentationActive: root.presentationActive && root.activeView === "weather"
+                    foreground: root.foreground && !root.isInfoView
+                    presentationActive: root.presentationActive && !root.isInfoView
                 }
             }
         }

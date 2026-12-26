@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import qs.commons
 import qs.services
 import qs.ui
-import qs.app
 import qs.commons.i18n
+import qs.ui.m3 as M3
 
 Rectangle {
     id: root
@@ -16,6 +17,11 @@ Rectangle {
     })
     readonly property int notificationCount: notifications.length
     readonly property int cardMargin: Metrics.lockOuterPadding
+    readonly property real listTopLeftRadius: Math.max(0, root.topLeftRadius - root.cardMargin)
+    readonly property real listTopRightRadius: Math.max(0, root.topRightRadius - root.cardMargin)
+    readonly property real listBottomLeftRadius: Math.max(0, root.bottomLeftRadius - root.cardMargin)
+    readonly property real listBottomRightRadius: Math.max(0, root.bottomRightRadius - root.cardMargin)
+    readonly property real listBottomSpacer: NexusStyle.rounding.large + NexusStyle.spacing.small
 
     function formatTime(timestamp) {
         const date = new Date(Number(timestamp));
@@ -46,12 +52,13 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
-            text: root.notificationCount > 0 ? I18n.tr("%1 notifications").arg(root.notificationCount) : I18n.tr(
-                                                   "Notifications")
+            text: root.notificationCount > 0 ? I18n.tr("%1 notifications").arg(root.notificationCount) : I18n.tr("Notifications")
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
 
             color: Appearance.colors.colOutline
             font.family: Fonts.numeric
-            font.pixelSize: 17
+            font.pixelSize: NexusStyle.font.bodyLarge
             font.weight: 500
             elide: Text.ElideRight
         }
@@ -82,25 +89,23 @@ Rectangle {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: I18n.tr("No notifications")
+                    renderType: Fonts.renderType
+                    font.hintingPreference: Fonts.hintingPreference
                     color: Appearance.colors.colOutlineVariant
                     font.family: Fonts.numeric
-                    font.pixelSize: 24
+                    font.pixelSize: NexusStyle.font.headlineSmall
                     font.weight: 500
                 }
 
                 Behavior on opacity {
-                    NumberAnimation {
-                        duration: Appearance.animation.standardExtraLarge.duration
-                        easing.type: Appearance.animation.standardExtraLarge.type
-                        easing.bezierCurve: Appearance.animation.standardExtraLarge.bezierCurve
+                    M3.EffectsAnim {
+                        speed: M3Motion.slow
                     }
                 }
 
                 Behavior on scale {
-                    NumberAnimation {
-                        duration: Appearance.animation.expressiveDefaultSpatial.duration
-                        easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                        easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
+                    M3.SpatialAnim {
+                        speed: M3Motion.normal
                     }
                 }
             }
@@ -111,6 +116,23 @@ Rectangle {
                 anchors.fill: parent
                 visible: root.notificationCount > 0
                 clip: true
+                layer.enabled: true
+                layer.effect: OpacityMask {
+                    maskSource: Rectangle {
+                        width: listView.width
+                        height: listView.height
+                        color: "white"
+                        antialiasing: true
+                        topLeftRadius: root.listTopLeftRadius
+                        topRightRadius: root.listTopRightRadius
+                        bottomLeftRadius: root.listBottomLeftRadius
+                        bottomRightRadius: root.listBottomRightRadius
+                    }
+                }
+                footer: Item {
+                    width: listView.width
+                    height: root.listBottomSpacer
+                }
                 spacing: Metrics.spacingS
                 animateMovement: true
                 model: root.notifications
@@ -133,7 +155,7 @@ Rectangle {
                         spacing: 12
 
                         NotificationVisual {
-                            resolvedAppIcon: ThemeService.resolveIcon(appIcon)
+                            resolvedAppIcon: IconThemeService.resolveIcon(appIcon)
                             Layout.preferredWidth: 56
                             Layout.preferredHeight: 56
                             Layout.alignment: Qt.AlignTop
@@ -154,9 +176,11 @@ Rectangle {
 
                                 Text {
                                     text: delegateRoot.modelData ? delegateRoot.modelData.appName : ""
+                                    renderType: Fonts.renderType
+                                    font.hintingPreference: Fonts.hintingPreference
                                     color: Appearance.colors.colPrimary
                                     font.family: Fonts.numeric
-                                    font.pixelSize: 13
+                                    font.pixelSize: NexusStyle.font.bodySmall
                                     font.bold: true
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
@@ -164,32 +188,36 @@ Rectangle {
 
                                 Text {
                                     Layout.alignment: Qt.AlignVCenter
-                                    text: delegateRoot.modelData ? root.formatTime(
-                                                                       delegateRoot.modelData.receivedAt) : ""
+                                    text: delegateRoot.modelData ? root.formatTime(delegateRoot.modelData.receivedAt) : ""
+                                    renderType: Fonts.renderType
+                                    font.hintingPreference: Fonts.hintingPreference
                                     color: Appearance.colors.colOnSurfaceVariant
                                     font.family: Fonts.numeric
-                                    font.pixelSize: 13
+                                    font.pixelSize: NexusStyle.font.bodySmall
                                     opacity: 0.7
                                 }
                             }
 
                             Text {
                                 text: delegateRoot.modelData ? delegateRoot.modelData.summary : ""
+                                renderType: Fonts.renderType
+                                font.hintingPreference: Fonts.hintingPreference
                                 color: Appearance.colors.colOnSurface
                                 font.family: Fonts.ui
-                                font.pixelSize: 17
+                                font.pixelSize: NexusStyle.font.bodyLarge
                                 font.bold: true
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
 
                             Text {
-                                text: delegateRoot.modelData ? root.sanitizedBody(
-                                                                   delegateRoot.modelData.body) : ""
+                                text: delegateRoot.modelData ? root.sanitizedBody(delegateRoot.modelData.body) : ""
                                 textFormat: Text.StyledText
+                                renderType: Fonts.renderType
+                                font.hintingPreference: Fonts.hintingPreference
                                 color: Appearance.colors.colOnSurfaceVariant
                                 font.family: Fonts.ui
-                                font.pixelSize: 16
+                                font.pixelSize: NexusStyle.font.bodyLarge
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                                 maximumLineCount: 2
@@ -202,52 +230,42 @@ Rectangle {
 
                 add: Transition {
                     ParallelAnimation {
-                        NumberAnimation {
+                        M3.EffectsAnim {
+                            speed: M3Motion.fast
                             property: "opacity"
                             from: 0
                             to: 1
-                            duration: Appearance.animation.expressiveEffects.duration
-                            easing.type: Appearance.animation.expressiveEffects.type
-                            easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
                         }
 
-                        NumberAnimation {
+                        M3.SpatialAnim {
+                            speed: M3Motion.normal
                             property: "scale"
                             from: 0.92
                             to: 1
-                            duration: Appearance.animation.expressiveDefaultSpatial.duration
-                            easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                            easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
                         }
                     }
                 }
 
                 remove: Transition {
                     ParallelAnimation {
-                        NumberAnimation {
+                        M3.EffectsAnim {
+                            speed: M3Motion.fast
                             property: "opacity"
                             to: 0
-                            duration: Appearance.animation.expressiveEffects.duration
-                            easing.type: Appearance.animation.expressiveEffects.type
-                            easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
                         }
 
-                        NumberAnimation {
+                        M3.SpatialAnim {
+                            speed: M3Motion.fast
                             property: "scale"
                             to: 0.6
-                            duration: Appearance.animation.expressiveEffects.duration
-                            easing.type: Appearance.animation.expressiveEffects.type
-                            easing.bezierCurve: Appearance.animation.expressiveEffects.bezierCurve
                         }
                     }
                 }
 
                 displaced: Transition {
-                    NumberAnimation {
+                    M3.SpatialAnim {
+                        speed: M3Motion.normal
                         property: "y"
-                        duration: Appearance.animation.expressiveDefaultSpatial.duration
-                        easing.type: Appearance.animation.expressiveDefaultSpatial.type
-                        easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial.bezierCurve
                     }
                 }
             }
@@ -257,12 +275,13 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: root.veryCompact
-            text: root.notificationCount > 0 ? I18n.tr("%1 notifications").arg(root.notificationCount) : I18n.tr(
-                                                   "No notifications")
+            renderType: Fonts.renderType
+            font.hintingPreference: Fonts.hintingPreference
+            text: root.notificationCount > 0 ? I18n.tr("%1 notifications").arg(root.notificationCount) : I18n.tr("No notifications")
 
             color: Appearance.colors.colOnSurfaceVariant
             font.family: Fonts.numeric
-            font.pixelSize: 20
+            font.pixelSize: NexusStyle.font.titleLarge
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }

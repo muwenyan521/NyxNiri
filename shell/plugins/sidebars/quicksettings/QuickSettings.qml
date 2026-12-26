@@ -1,256 +1,193 @@
 import QtQuick
-import qs.app
+import QtQuick.Layouts
 import qs.commons
+import qs.services
 import qs.ui
+import qs.commons.i18n
+import "../../../commons/SidebarPolicy.js" as SidebarPolicy
+import "../common"
+import qs.ui.legacy
 
 Item {
     id: root
 
+    property string roleId: "quicksettings"
     property var screen: null
     property bool foreground: false
-    property string displayedView: ""
-    readonly property string activeView: {
-        switch (WidgetState.quickSettingsView) {
-        case "network":
-        case "bluetooth":
-        case "idle":
-        case "audio":
-        case "microphone":
-        case "night":
-        case "settings":
-            return WidgetState.quickSettingsView;
-        default:
-            return "settings";
-        }
-    }
-    readonly property var activeViewLoader: activeView === "network" ? networkLoader : activeView
-                                                                       === "bluetooth" ? bluetoothLoader :
-                                                                                         activeView
-                                                                                         === "idle"
-                                                                                         ? idleLoader :
-                                                                                           activeView
-                                                                                           === "audio"
-                                                                                           ? audioLoader :
-                                                                                             activeView
-                                                                                             === "microphone"
-                                                                                             ? microphoneLoader :
-                                                                                               activeView
-                                                                                               === "night"
-                                                                                               ? nightLoader :
-                                                                                                 settingsLoader
-    readonly property bool readyForPresentation: activeViewLoader.active && activeViewLoader.status
-                                                 === Loader.Ready && activeViewLoader.item !== null
-                                                 && displayedView === activeView
+    property bool editMode: false
+    readonly property string defaultView: SidebarPolicy.defaultView(root.roleId)
+    readonly property string activeView: WidgetState.sidebarView(root.roleId) || root.defaultView
 
-    function syncDisplayedView() {
-        if (activeViewLoader.active && activeViewLoader.status === Loader.Ready && activeViewLoader.item
-                !== null) {
-            displayedView = activeView;
-        }
+    function toggleView(view) {
+        WidgetState.setSidebarView(root.roleId, root.activeView === view ? root.defaultView : view);
     }
 
-    Component.onCompleted: syncDisplayedView()
-    onActiveViewChanged: syncDisplayedView()
+    function applySubViewRequest(view, openSidebar) {
+        root.toggleView(view);
+        if (openSidebar)
+            WidgetState.setSidebarOpen(root.roleId, true);
+    }
 
-    PageTransitionLayer {
+    readonly property string displayColorConsumerId: root.roleId + "." + String(root.screen ? root.screen.name : "default")
+    function syncDisplayColorConsumer() {
+        DisplayColor.setConsumer(root.displayColorConsumerId, root.foreground);
+    }
+    Component.onCompleted: root.syncDisplayColorConsumer()
+    onForegroundChanged: root.syncDisplayColorConsumer()
+    Component.onDestruction: DisplayColor.setConsumer(root.displayColorConsumerId, false)
+
+    readonly property bool readyForPresentation: true
+    readonly property bool capturesWheel: quickPanel.capturesWheel
+    readonly property real outerPadding: NexusStyle.padding.large
+    readonly property real desiredHeight: Math.ceil(outerPadding * 2 + headerRow.implicitHeight + NexusStyle.spacing.medium + sliders.implicitHeight + NexusStyle.spacing.medium + quickPanel.implicitHeight)
+
+    function capturesWheelAt(x, y) {
+        const pt = quickPanel.mapFromItem(root, x, y);
+        return quickPanel.capturesWheelAt(pt.x, pt.y);
+    }
+
+    implicitHeight: desiredHeight
+
+    SidebarFlickable {
+        id: sidebarScroll
+
         anchors.fill: parent
-        active: root.displayedView === "network"
-        transitionsEnabled: root.foreground
+        anchors.margins: root.outerPadding
+        maskCornerRadius: 20
+        maskTopCorners: false
+        maskBottomCorners: true
+        contentWidth: width
+        contentHeight: contentColumn.implicitHeight + sidebarScroll.contentTopInset
 
-        Loader {
-            id: networkLoader
+        ColumnLayout {
+            id: contentColumn
 
-            property bool loadedOnce: false
+            y: sidebarScroll.contentTopInset
+            width: parent.width
+            spacing: NexusStyle.spacing.medium
 
-            anchors.fill: parent
-            active: root.activeView === "network" || loadedOnce
-            asynchronous: true
-            sourceComponent: networkComponent
-            onLoaded: {
-                loadedOnce = true;
-                root.syncDisplayedView();
+            // Compact control-center action strip (no personal profile card)
+            RowLayout {
+                id: headerRow
+
+                Layout.fillWidth: true
+                Layout.topMargin: sidebarScroll.gapFor(0, 1)
+                spacing: NexusStyle.spacing.small
+
+                MaterialSymbol {
+                    text: "tune"
+                    iconSize: NexusStyle.icon.medium
+                    color: Appearance.m3colors.m3primary
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: I18n.tr("Quick Settings")
+                    font.pixelSize: NexusStyle.font.titleSmall
+                    font.weight: NexusStyle.font.titleWeight
+                    color: Appearance.m3colors.m3onSurface
+                    elide: Text.ElideRight
+                }
+
+                Rectangle {
+                    visible: Battery.available
+                    implicitWidth: batRow.implicitWidth + NexusStyle.padding.small * 2
+                    implicitHeight: 28
+                    radius: NexusStyle.rounding.full
+                    color: Battery.isCharging ? Appearance.m3colors.m3primaryContainer : Appearance.m3colors.m3surfaceContainerHigh
+
+                    RowLayout {
+                        id: batRow
+
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        MaterialSymbol {
+                            text: Battery.isCharging ? "battery_charging_full" : "battery_std"
+                            iconSize: 15
+                            color: Battery.isCharging ? Appearance.m3colors.m3onPrimaryContainer : Appearance.m3colors.m3onSurfaceVariant
+                        }
+
+                        StyledText {
+                            text: Math.round(Battery.percentage) + "%"
+                            font.pixelSize: NexusStyle.font.labelMedium
+                            font.weight: NexusStyle.font.labelMediumWeight
+                            color: Battery.isCharging ? Appearance.m3colors.m3onPrimaryContainer : Appearance.m3colors.m3onSurfaceVariant
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: [
+                        {
+                            id: "edit",
+                            icon: "edit",
+                            tip: root.editMode ? I18n.tr("Done") : I18n.tr("Edit tiles"),
+                            active: root.editMode
+                        },
+                        {
+                            id: "settings",
+                            icon: "settings",
+                            tip: I18n.tr("Settings"),
+                            active: false
+                        },
+                        {
+                            id: "power",
+                            icon: "power_settings_new",
+                            tip: I18n.tr("Power"),
+                            active: false
+                        }
+                    ]
+
+                    delegate: IconButton {
+                        id: actionBtn
+
+                        required property var modelData
+
+                        controlSize: 34
+                        iconName: actionBtn.modelData.icon
+                        selectedIconName: "check"
+                        iconSize: NexusStyle.icon.small
+                        selected: actionBtn.modelData.active
+                        tooltipText: actionBtn.modelData.tip
+                        onClicked: {
+                            switch (actionBtn.modelData.id) {
+                            case "edit":
+                                root.editMode = !root.editMode;
+                                break;
+                            case "settings":
+                                WidgetState.closeAllPopups();
+                                ActionGateway.requestSettingsOpen();
+                                break;
+                            case "power":
+                                ActionGateway.requestSessionOpen(root.screen);
+                                break;
+                            }
+                        }
+                    }
+                }
             }
-        }
-    }
 
-    PageTransitionLayer {
-        anchors.fill: parent
-        active: root.displayedView === "bluetooth"
-        transitionsEnabled: root.foreground
+            QuickSliders {
+                id: sliders
 
-        Loader {
-            id: bluetoothLoader
-
-            property bool loadedOnce: false
-
-            anchors.fill: parent
-            active: root.activeView === "bluetooth" || loadedOnce
-            asynchronous: true
-            sourceComponent: bluetoothComponent
-            onLoaded: {
-                loadedOnce = true;
-                root.syncDisplayedView();
+                Layout.fillWidth: true
+                Layout.topMargin: sidebarScroll.gapFor(1, 1)
+                detailed: true
+                pullExpansion: sidebarScroll.detailExpansion
+                screen: root.screen
+                onSubViewRequested: (view, openSidebar) => root.applySubViewRequest(view, openSidebar)
             }
-        }
-    }
 
-    PageTransitionLayer {
-        anchors.fill: parent
-        active: root.displayedView === "idle"
-        transitionsEnabled: root.foreground
+            AndroidQuickPanel {
+                id: quickPanel
 
-        Loader {
-            id: idleLoader
-
-            property bool loadedOnce: false
-
-            anchors.fill: parent
-            active: root.activeView === "idle" || loadedOnce
-            asynchronous: true
-            sourceComponent: idleComponent
-            onLoaded: {
-                loadedOnce = true;
-                root.syncDisplayedView();
+                Layout.fillWidth: true
+                Layout.topMargin: sidebarScroll.gapFor(2, 1)
+                editMode: root.editMode
+                pullExpansion: sidebarScroll.sectionExpansion
+                onSubViewRequested: (view, openSidebar) => root.applySubViewRequest(view, openSidebar)
             }
-        }
-    }
-
-    PageTransitionLayer {
-        anchors.fill: parent
-        active: root.displayedView === "audio"
-        transitionsEnabled: root.foreground
-
-        Loader {
-            id: audioLoader
-
-            property bool loadedOnce: false
-
-            anchors.fill: parent
-            active: root.activeView === "audio" || loadedOnce
-            asynchronous: true
-            sourceComponent: audioComponent
-            onLoaded: {
-                loadedOnce = true;
-                root.syncDisplayedView();
-            }
-        }
-    }
-
-    PageTransitionLayer {
-        anchors.fill: parent
-        active: root.displayedView === "microphone"
-        transitionsEnabled: root.foreground
-
-        Loader {
-            id: microphoneLoader
-
-            property bool loadedOnce: false
-
-            anchors.fill: parent
-            active: root.activeView === "microphone" || loadedOnce
-            asynchronous: true
-            sourceComponent: microphoneComponent
-            onLoaded: {
-                loadedOnce = true;
-                root.syncDisplayedView();
-            }
-        }
-    }
-
-    PageTransitionLayer {
-        anchors.fill: parent
-        active: root.displayedView === "night"
-        transitionsEnabled: root.foreground
-
-        Loader {
-            id: nightLoader
-
-            property bool loadedOnce: false
-
-            anchors.fill: parent
-            active: root.activeView === "night" || loadedOnce
-            asynchronous: true
-            sourceComponent: nightComponent
-            onLoaded: {
-                loadedOnce = true;
-                root.syncDisplayedView();
-            }
-        }
-    }
-
-    PageTransitionLayer {
-        anchors.fill: parent
-        active: root.displayedView === "settings"
-        hubPage: true
-        transitionsEnabled: root.foreground
-
-        Loader {
-            id: settingsLoader
-
-            property bool loadedOnce: false
-
-            anchors.fill: parent
-            active: root.activeView === "settings" || loadedOnce
-            asynchronous: true
-            sourceComponent: settingsComponent
-            onLoaded: {
-                loadedOnce = true;
-                root.syncDisplayedView();
-            }
-        }
-    }
-
-    Component {
-        id: networkComponent
-
-        NetworkContent {
-            foreground: root.foreground && root.activeView === "network"
-        }
-    }
-
-    Component {
-        id: bluetoothComponent
-
-        BluetoothContent {
-            foreground: root.foreground && root.activeView === "bluetooth"
-        }
-    }
-
-    Component {
-        id: idleComponent
-
-        IdleContent {
-            foreground: root.foreground && root.activeView === "idle"
-        }
-    }
-
-    Component {
-        id: audioComponent
-
-        AudioContent {
-            foreground: root.foreground && root.activeView === "audio"
-        }
-    }
-
-    Component {
-        id: microphoneComponent
-
-        MicrophoneContent {
-            foreground: root.foreground && root.activeView === "microphone"
-        }
-    }
-
-    Component {
-        id: nightComponent
-
-        NightModeContent {}
-    }
-
-    Component {
-        id: settingsComponent
-
-        SettingsContent {
-            screen: root.screen
         }
     }
 }

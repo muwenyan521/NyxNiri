@@ -1,62 +1,67 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.commons
+import qs.ui
+import qs.ui.m3 as M3
 
 // Default text primitive for the dashboard tree. Ported from end4-pC's
 // StyledText, including the number-font switch and the slide/fade text-change
 // animation.
 //
-// Token mapping (end4-pC px -> nyxuri Typography, which carries the local 0.85
-// dense-panel scale):
-//   small/smallie 15/13 -> bodyLarge   16*0.85 = 14
-//   normal        16    -> bodyLarge   16*0.85 = 14
-//   larger        19    -> titleLarge  22*0.85 = 19
-//   huge          22    -> headlineSmall 24*0.85 = 20
-//   smaller       12    -> bodySmall   12*0.85 = 10
+// Token mapping (D-1 single M3 scale; the local 0.85 dense-panel era is
+// over — type comes from NexusStyle.font at 1.0 everywhere):
+//   small/smallie 15/13 -> bodyMedium   14
+//   normal        16    -> bodyLarge    16
+//   larger        19    -> titleLarge   22
+//   huge          22    -> titleLarge   22
+//   smaller       12    -> bodySmall    12
+//
+// Deviation from the end4 baseline (bar media bug, 2026-11-15): the slide
+// rides on a Translate transform instead of the item's x/y. Upstream captures
+// originalX/originalY once at Component.onCompleted — before the parent
+// layout's first polish — so every later text change ends the animation on a
+// stale coordinate that overrides the layout: after a track change the bar
+// media artist/title lines settled ~6px high (or on each other's rows) until
+// an unrelated re-layout happened to fix them. x/y belong to the layout; the
+// transform always ends at 0, so residue is structurally impossible. Slide
+// distance, curve and duration are unchanged.
 Text {
     id: root
 
     property bool animateChange: false
     property real animationDistanceX: 0
     property real animationDistanceY: 6
+    property bool useNumericFont: true
 
-    renderType: Text.NativeRendering
+    renderType: Fonts.renderType !== undefined ? Fonts.renderType : Text.NativeRendering
     verticalAlignment: Text.AlignVCenter
 
     // Numeric strings get the numeric family so digits stay tabular; everything
     // else uses the UI family. Same rule as upstream.
-    readonly property bool shouldUseNumberFont: /^\d+$/.test(root.text)
+    readonly property bool shouldUseNumberFont: root.useNumericFont && /^\d+$/.test(root.text)
     readonly property string defaultFont: root.shouldUseNumberFont ? Fonts.numeric : Fonts.ui
 
     font {
-        hintingPreference: Font.PreferDefaultHinting
+        hintingPreference: Fonts.hintingPreference !== undefined ? Fonts.hintingPreference : Font.PreferDefaultHinting
         family: root.defaultFont
-        pixelSize: Typography.bodyLarge.pixelSize
-        variableAxes: root.shouldUseNumberFont ? ({}) : ({
-                                                             "wght": 450
-                                                         })
+        pixelSize: NexusStyle.font.bodyLarge
+        weight: Fonts.uiWeight !== undefined ? Fonts.uiWeight : Font.Normal
     }
     color: Appearance.m3colors.m3onBackground
     linkColor: Appearance.m3colors.m3primary
 
-    component Anim: NumberAnimation {
-        target: root
-        duration: 150
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Appearance.animationCurves.expressiveFastEffects
+    transform: Translate {
+        id: slideTransform
+        x: 0
+        y: 0
     }
 
-    Component.onCompleted: {
-        textAnimationBehavior.originalX = root.x;
-        textAnimationBehavior.originalY = root.y;
+    component Anim: M3.SpatialAnim {
+        speed: M3Motion.fast
+        target: slideTransform
     }
 
     Behavior on text {
-        id: textAnimationBehavior
-
-        property real originalX: root.x
-        property real originalY: root.y
-
         enabled: root.animateChange
 
         SequentialAnimation {
@@ -65,15 +70,16 @@ Text {
             ParallelAnimation {
                 Anim {
                     property: "x"
-                    to: textAnimationBehavior.originalX - root.animationDistanceX
+                    to: -root.animationDistanceX
                     easing.type: Easing.InSine
                 }
                 Anim {
                     property: "y"
-                    to: textAnimationBehavior.originalY - root.animationDistanceY
+                    to: -root.animationDistanceY
                     easing.type: Easing.InSine
                 }
                 Anim {
+                    target: root
                     property: "opacity"
                     to: 0
                     easing.type: Easing.InSine
@@ -81,27 +87,28 @@ Text {
             }
             PropertyAction {} // Tie the text update to this point (we don't want it to happen during the first slide+fade)
             PropertyAction {
-                target: root
+                target: slideTransform
                 property: "x"
-                value: textAnimationBehavior.originalX + root.animationDistanceX
+                value: root.animationDistanceX
             }
             PropertyAction {
-                target: root
+                target: slideTransform
                 property: "y"
-                value: textAnimationBehavior.originalY + root.animationDistanceY
+                value: root.animationDistanceY
             }
             ParallelAnimation {
                 Anim {
                     property: "x"
-                    to: textAnimationBehavior.originalX
+                    to: 0
                     easing.type: Easing.OutSine
                 }
                 Anim {
                     property: "y"
-                    to: textAnimationBehavior.originalY
+                    to: 0
                     easing.type: Easing.OutSine
                 }
                 Anim {
+                    target: root
                     property: "opacity"
                     to: 1
                     easing.type: Easing.OutSine

@@ -1,11 +1,13 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Window
 import QtQuick.Effects
 import QtQuick.Layouts
 import qs.commons
 import qs.ui
 import qs.commons.i18n
+import qs.ui.m3 as M3
 
 Rectangle {
     id: root
@@ -75,7 +77,7 @@ Rectangle {
         height: root.coverHeight
         topLeftRadius: root.radius
         topRightRadius: root.radius
-        color: root.colorWallpaper ? root.wallpaperPath : Appearance.colors.colPrimaryContainer
+        color: root.colorWallpaper ? root.wallpaperPath : Appearance.m3colors.m3surfaceContainerHighest
 
         gradient: !root.wallpaperIsImage && !root.colorWallpaper ? fallbackGradient : null
 
@@ -84,11 +86,11 @@ Rectangle {
             orientation: Gradient.Horizontal
             GradientStop {
                 position: 0
-                color: Appearance.colors.colPrimaryContainer
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
             }
             GradientStop {
                 position: 1
-                color: Appearance.colors.colTertiaryContainer
+                color: Appearance.colors.colLayer1
             }
         }
 
@@ -106,13 +108,11 @@ Rectangle {
             }
             opacity: ready ? 1 : 0
             Behavior on opacity {
-                NumberAnimation {
-                    duration: Appearance.animation.expressiveDefaultEffects.duration
-                    easing.type: Appearance.animation.expressiveDefaultEffects.type
-                    easing.bezierCurve: Appearance.animation.expressiveDefaultEffects.bezierCurve
+                M3.EffectsAnim {
+                    speed: M3Motion.normal
                 }
             }
-            readonly property bool ready: coverLoader.item !== null && coverLoader.item.ready
+            readonly property bool ready: coverLoader.item !== null && coverLoader.item.ready === true
 
             Loader {
                 id: coverLoader
@@ -165,21 +165,28 @@ Rectangle {
 
             anchors.fill: parent
             radius: Appearance.rounding.full
-            color: Appearance.colors.colPrimaryContainer
+            color: Appearance.colors.colSurfaceContainerHigh
+            border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4)
+            border.width: 2
 
             Image {
                 id: fallbackAvatar
                 anchors.fill: parent
+                anchors.margins: avatarSurface.border.width
                 source: root.fallbackAvatarUrl
+                sourceSize: Qt.size(Math.max(1, Math.ceil(width * Screen.devicePixelRatio)), Math.max(1, Math.ceil(height * Screen.devicePixelRatio)))
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                cache: false
                 visible: false
             }
 
             Image {
                 id: profileAvatar
                 anchors.fill: parent
+                anchors.margins: avatarSurface.border.width
                 source: root.avatarUrl
+                sourceSize: Qt.size(Math.max(1, Math.ceil(width * Screen.devicePixelRatio)), Math.max(1, Math.ceil(height * Screen.devicePixelRatio)))
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
@@ -189,6 +196,7 @@ Rectangle {
             Rectangle {
                 id: avatarMask
                 anchors.fill: parent
+                anchors.margins: avatarSurface.border.width
                 radius: Appearance.rounding.full
                 visible: false
                 layer.enabled: true
@@ -196,6 +204,7 @@ Rectangle {
 
             MultiEffect {
                 anchors.fill: parent
+                anchors.margins: avatarSurface.border.width
                 source: profileAvatar.status === Image.Ready ? profileAvatar : fallbackAvatar
                 maskEnabled: true
                 maskSource: avatarMask
@@ -209,7 +218,7 @@ Rectangle {
                 visible: profileAvatar.status !== Image.Ready && fallbackAvatar.status !== Image.Ready
                 text: "account_circle"
                 iconSize: 42
-                color: Appearance.colors.colOnPrimaryContainer
+                color: Appearance.colors.colPrimary
             }
 
             Rectangle {
@@ -219,8 +228,8 @@ Rectangle {
                 opacity: avatarButton.pointerHovered ? 1 : 0
 
                 Behavior on opacity {
-                    NumberAnimation {
-                        duration: 160
+                    M3.EffectsAnim {
+                        speed: M3Motion.fast
                     }
                 }
 
@@ -234,22 +243,36 @@ Rectangle {
             }
         }
 
-        RippleButton {
-            id: avatarButton
+        M3.StateLayer {
+            id: avatarState
 
             anchors.fill: parent
-            padding: 0
-            focusPolicy: Qt.StrongFocus
-            buttonRadius: Appearance.rounding.full
-            containerColor: "transparent"
-            stateLayerEnabled: false
-            rippleColor: Appearance.colors.colOnImage
+            radius: M3Tokens.resolvedRadius(M3Tokens.shape.full, width, height)
+            color: Appearance.colors.colOnImage
+            hovered: avatarButton.containsMouse
+            pressed: avatarButton.pressed
+            focused: avatarButton.activeFocus
+        }
+
+        MouseArea {
+            id: avatarButton
+
+            readonly property bool pointerHovered: containsMouse
+
+            anchors.fill: parent
+            activeFocusOnTab: true
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            Accessible.role: Accessible.Button
             Accessible.name: root.avatarActionLabel
+            Accessible.onPressAction: root.avatarActivated()
+            onPressed: mouse => avatarState.startRipple(mouse.x, mouse.y)
+            onReleased: avatarState.finishRipple()
+            onCanceled: avatarState.clearRipple()
             onClicked: {
                 focus = false;
                 root.avatarActivated();
             }
-            contentItem: Item {}
         }
     }
 
@@ -269,12 +292,12 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
             spacing: Appearance.spacing.xSmall
 
-            Text {
+            StyledText {
                 Layout.fillWidth: true
                 text: root.accountIdentity
                 color: Appearance.colors.colOnSurface
                 font.family: Fonts.ui
-                font.pixelSize: Typography.titleLarge.pixelSize
+                font.pixelSize: NexusStyle.font.titleLarge
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
@@ -283,20 +306,20 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: Appearance.spacing.small
 
-                Text {
+                StyledText {
                     text: root.distroLogo()
                     color: Appearance.colors.colPrimary
                     font.family: Fonts.numeric
-                    font.pixelSize: 18
+                    font.pixelSize: NexusStyle.font.bodyLarge
                 }
 
-                Text {
+                StyledText {
                     Layout.minimumWidth: 0
                     Layout.maximumWidth: Math.max(0, profileDetails.width * 0.32)
                     text: root.distroName
                     color: Appearance.colors.colOnSurfaceVariant
                     font.family: Fonts.ui
-                    font.pixelSize: Typography.bodyMedium.pixelSize
+                    font.pixelSize: NexusStyle.font.bodyMedium
                     elide: Text.ElideRight
                 }
 
@@ -306,46 +329,93 @@ Rectangle {
                     color: Appearance.colors.colOnSurfaceVariant
                 }
 
-                Text {
+                StyledText {
                     Layout.fillWidth: true
                     text: I18n.tr("Up for %1").arg(root.uptimeText)
                     color: Appearance.colors.colOnSurfaceVariant
                     font.family: Fonts.ui
-                    font.pixelSize: Typography.bodyMedium.pixelSize
+                    font.pixelSize: NexusStyle.font.bodyMedium
                     elide: Text.ElideRight
                 }
             }
         }
 
-        RippleButton {
+        M3.Surface {
+            id: networkBtn
+
             Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
             visible: root.showNetworkStatus
             Layout.maximumWidth: Math.max(48, profileDetails.width * 0.4)
-            implicitWidth: networkContent.implicitWidth + Appearance.spacing.large * 2
-            implicitHeight: 48
-            buttonRadius: Appearance.rounding.full
-            containerColor: "transparent"
-            stateLayerColor: Appearance.colors.colSecondaryContainer
-            pressedStateLayerColor: Appearance.colors.colSecondaryContainer
-            hoverStateLayerOpacity: 0.5
-            focusStateLayerOpacity: 0.5
-            pressedStateLayerOpacity: 0.7
-            rippleColor: Appearance.colors.colPrimary
-            Accessible.name: root.networkStatusDetail.length > 0 ? root.networkStatusText + ", "
-                                                                   + root.networkStatusDetail :
-                                                                   root.networkStatusText
-            onClicked: root.networkActivated()
+            implicitWidth: networkContent.implicitWidth + M3Tokens.padding.large * 2
+            implicitHeight: M3Tokens.dp(48)
+            radius: M3Tokens.resolvedRadius(M3Tokens.shape.full, width, height)
+            animateRadius: false
+            surfaceColor: "transparent"
+            Accessible.role: Accessible.Button
+            Accessible.name: root.networkStatusDetail.length > 0 ? root.networkStatusText + ", " + root.networkStatusDetail : root.networkStatusText
+            Accessible.onPressAction: root.networkActivated()
 
-            contentItem: ButtonLabel {
+            M3.StateLayer {
+                id: networkState
+
+                anchors.fill: parent
+                color: M3Tokens.color.m3primary
+                hovered: networkMouse.containsMouse
+                pressed: networkMouse.pressed
+            }
+
+            RowLayout {
                 id: networkContent
 
-                iconName: root.networkIconName
-                primaryText: root.networkStatusText
-                supportingText: root.networkStatusDetail
-                maximumTextWidth: 180
-                iconColor: Appearance.colors.colPrimary
-                primaryPixelSize: Typography.bodyMedium.pixelSize
-                primaryWeight: Font.DemiBold
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, parent.width - M3Tokens.padding.large * 2)
+                spacing: M3Tokens.spacing.small
+
+                MaterialSymbol {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: root.networkIconName
+                    iconSize: M3Tokens.size.iconS
+                    fill: 1
+                    color: M3Tokens.color.m3primary
+                }
+
+                ColumnLayout {
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.maximumWidth: M3Tokens.dp(180)
+                    spacing: 0
+
+                    M3.Label {
+                        Layout.fillWidth: true
+                        role: "bodyMedium"
+                        emphasized: true
+                        text: root.networkStatusText
+                        color: M3Tokens.color.m3onSurface
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                    }
+
+                    M3.Label {
+                        Layout.fillWidth: true
+                        visible: root.networkStatusDetail.length > 0
+                        role: "labelSmall"
+                        text: root.networkStatusDetail
+                        color: M3Tokens.color.m3onSurfaceVariant
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                    }
+                }
+            }
+
+            MouseArea {
+                id: networkMouse
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onPressed: mouse => networkState.startRipple(mouse.x, mouse.y)
+                onReleased: networkState.finishRipple()
+                onCanceled: networkState.clearRipple()
+                onClicked: root.networkActivated()
             }
         }
     }

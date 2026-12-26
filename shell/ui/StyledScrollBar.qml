@@ -1,15 +1,15 @@
 import QtQuick
 import QtQuick.Controls
 import qs.commons
+import qs.ui
+import qs.ui.m3 as M3
 
 ScrollBar {
     id: root
 
     policy: ScrollBar.AsNeeded
-    implicitWidth: orientation === Qt.Vertical ? Appearance.scrollBar.width + leftPadding + rightPadding : Math.max(
-                                                     Appearance.scrollBar.minLength, root.visualSize)
-    implicitHeight: orientation === Qt.Horizontal ? Appearance.scrollBar.width + topPadding + bottomPadding :
-                                                    Math.max(Appearance.scrollBar.minLength, root.visualSize)
+    implicitWidth: orientation === Qt.Vertical ? Appearance.scrollBar.width + leftPadding + rightPadding : Math.max(Appearance.scrollBar.minLength, root.visualSize)
+    implicitHeight: orientation === Qt.Horizontal ? Appearance.scrollBar.width + topPadding + bottomPadding : Math.max(Appearance.scrollBar.minLength, root.visualSize)
     topPadding: Appearance.scrollBar.margin
     bottomPadding: Appearance.scrollBar.margin
     leftPadding: orientation === Qt.Horizontal ? Appearance.scrollBar.margin : 0
@@ -40,35 +40,27 @@ ScrollBar {
         readonly property real engagedWidth: 8
         readonly property real currentWidth: root.engaged ? engagedWidth : restingWidth
 
-        implicitWidth: root.orientation === Qt.Vertical ? currentWidth : Math.max(
-                                                              Appearance.scrollBar.minLength, root.visualSize)
-        implicitHeight: root.orientation === Qt.Horizontal ? currentWidth : Math.max(Appearance.scrollBar.minLength,
-                                                                                                   root.visualSize)
+        implicitWidth: root.orientation === Qt.Vertical ? currentWidth : Math.max(Appearance.scrollBar.minLength, root.visualSize)
+        implicitHeight: root.orientation === Qt.Horizontal ? currentWidth : Math.max(Appearance.scrollBar.minLength, root.visualSize)
         radius: width / 2
         color: root.engaged ? Appearance.colors.colOnSurface : Appearance.scrollBar.thumbColor
-        opacity: root.policy === ScrollBar.AlwaysOn || ((root.active || root.positionActive || root.hovered
-                                                         || root.pressed) && root.size < 1.0)
-                 ? (root.engaged ? 0.9 : Appearance.scrollBar.activeOpacity) : Appearance.scrollBar.inactiveOpacity
+        opacity: root.policy === ScrollBar.AlwaysOn || ((root.active || root.positionActive || root.hovered || root.pressed) && root.size < 1.0) ? (root.engaged ? 0.9 : Appearance.scrollBar.activeOpacity) : Appearance.scrollBar.inactiveOpacity
 
         Behavior on implicitWidth {
-            NumberAnimation {
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Appearance.animation.elementMoveFast.type
-                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
+            M3.SpatialAnim {
+                speed: M3Motion.fast
             }
         }
 
         Behavior on color {
-            ColorAnimation {
-                duration: Appearance.animation.expressiveEffects.duration
+            M3.ColorAnim {
+                speed: M3Motion.fast
             }
         }
 
         Behavior on opacity {
-            NumberAnimation {
-                duration: Appearance.animation.expressiveFastEffects.duration
-                easing.type: Appearance.animation.expressiveFastEffects.type
-                easing.bezierCurve: Appearance.animation.expressiveFastEffects.bezierCurve
+            M3.EffectsAnim {
+                speed: M3Motion.fast
             }
         }
     }
