@@ -6,10 +6,8 @@
 
 <div align="center">
 
-<h1>Nyxuri</h1>
-
-<p><strong>Arch 系发行版上的插件化桌面配置系统</strong><br />
-<sub>慢慢来，搭好属于你的干净日常。ゆっくりしていってね！</sub></p>
+<a id="nyxuri"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-hero-dark.svg"><img src="docs/expressive/zh-hero-light.svg" alt="Nyxuri Arch 系发行版上的插件化桌面配置系统 慢慢来，搭好属于你的干净日常。ゆっくりしていってね！" width="100%" align="top"></picture>
 
 <p>
 <a href="https://github.com/ech678/Nyxuri/stargazers"><img height="22" src="https://m3-markdown-badges.vercel.app/stars/3/3/ech678/Nyxuri" alt="Stars" /></a>
@@ -24,61 +22,25 @@
 </a>
 
 <p>
-<a href="https://nyxuri.pages.dev">官网</a> · <a href="https://www.bilibili.com/video/BV1c63n6dEEG">演示</a> · <a href="https://www.reddit.com/r/niri/comments/1vf53le/nyxniri_a_material_you_desktop_config_for_niri/">Reddit</a> · <a href="https://github.com/ech678/Nyxuri/wiki/Home-zh">Wiki</a>
+<a href="https://nyxuri.pages.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-nav-1-dark.svg"><img align="middle" width="14.60%" src="docs/expressive/zh-nav-1-light.svg" alt="官网"></picture></a> · <a href="https://www.bilibili.com/video/BV1c63n6dEEG"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-nav-2-dark.svg"><img align="middle" width="14.60%" src="docs/expressive/zh-nav-2-light.svg" alt="演示"></picture></a> · <a href="https://www.reddit.com/r/niri/comments/1vf53le/nyxniri_a_material_you_desktop_config_for_niri/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-nav-3-dark.svg"><img align="middle" width="16.81%" src="docs/expressive/zh-nav-3-light.svg" alt="Reddit"></picture></a> · <a href="https://github.com/ech678/Nyxuri/wiki/Home-zh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-nav-4-dark.svg"><img align="middle" width="14.67%" src="docs/expressive/zh-nav-4-light.svg" alt="Wiki"></picture></a>
 </p>
 
 </div>
 
-Nyxuri 管的是桌面上那一堆配置：WM、Shell、输入法皮肤、终端……每样是一个插件，单独开关，关掉时会把自己的文件带走。我希望它足够透明，改什么之前先告诉你；哪里和预期不一样，`nyxuri doctor` 能查出来。
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-overview-dark.svg"><img src="docs/expressive/zh-overview-light.svg" alt="Nyxuri 管的是桌面上那一堆配置：WM、Shell、输入法皮肤、终端……每样是一个插件，单独开关，关掉时会把自己的文件带走。我希望它足够透明，改什么之前先告诉你；哪里和预期不一样，nyxuri doctor 能查出来。" width="100%" align="top"></picture>
 
-## 特点
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<strong>多 WM</strong><br />
-目前支持 Niri 和 MangoWM。快捷键动作统一走一层转接，换 WM、换 Shell 都不用重新记键位。
-</td>
-<td width="50%" valign="top">
-<strong>多 Shell</strong><br />
-Noctalia V5，以及我们自己的 Nyxuri Shell（基于 Quickshell，插件化，还在早期）。
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<strong>全局 Monet 取色</strong><br />
-从静态或动态壁纸取色，铺到 Shell、GTK、kitty、fcitx5 等几乎所有地方。Nyxuri Shell 也能直接用 Noctalia V5 的应用配色模板。
-</td>
-<td width="50%" valign="top">
-<strong>万物皆插件</strong><br />
-NyxMellow 输入法皮肤、Fastfetch、Kitty、Starship、Greeter、Zed、壁纸包……没开的插件不常驻，零开销。
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<strong>改动不丢</strong><br />
-带 <code>__custom__</code> 的文件和 <code>monitor.kdl</code> 更新时原样保留。形态（比如 Kitty 透明度）一条命令就能切。
-</td>
-<td width="50%" valign="top">
-<strong>走得干净</strong><br />
-纯 Python 标准库，不装 pip 依赖。关掉插件会把配置清理干净，出问题还有快照可以回滚。
-</td>
-</tr>
-</table>
+<a id="特点"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-features-dark.svg"><img src="docs/expressive/zh-features-light.svg" alt="特点 多 WM 目前支持 Niri 和 MangoWM。快捷键动作统一走一层转接，换 WM、换 Shell 都不用重新记键位。 多 Shell Noctalia V5，以及我们自己的 Nyxuri Shell（基于 Quickshell，插件化，还在早期）。 全局 Monet 取色 从静态或动态壁纸取色，铺到 Shell、GTK、kitty、fcitx5 等几乎所有地方。Nyxuri Shell 也能直接用 Noctalia V5 的应用配色模板。 万物皆插件 NyxMellow 输入法皮肤、Fastfetch、Kitty、Starship、Greeter、Zed、壁纸包……没开的插件不常驻，零开销。 改动不丢 带 __custom__ 的文件和 monitor.kdl 更新时原样保留。形态（比如 Kitty 透明度）一条命令就能切。 走得干净 纯 Python 标准库，不装 pip 依赖。关掉插件会把配置清理干净，出问题还有快照可以回滚。" width="100%" align="top"></picture>
 
 <details>
 <summary>给 Noctalia 做的补充小工具</summary>
 
-- **Orbit 启动器**：矢量星环轮盘，常用应用、网址和 AI/搜索转盘都在上面，TOML 全自定义。
-- **壁纸选择器**：静态图片和动态视频壁纸一起检索、实时预览。
-- **划词翻译**：选中文本，马上弹出轻量释义。
-- **护眼模式** 与 **Scratchpad**：<kbd>Super</kbd> + <kbd>~</kbd> 呼出浮动 Kitty 终端。
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-tools-dark.svg"><img src="docs/expressive/zh-tools-light.svg" alt="Orbit 启动器：矢量星环轮盘，常用应用、网址和 AI/搜索转盘都在上面，TOML 全自定义。 壁纸选择器：静态图片和动态视频壁纸一起检索、实时预览。 划词翻译：选中文本，马上弹出轻量释义。 护眼模式 与 Scratchpad：Super + ~ 呼出浮动 Kitty 终端。" width="100%" align="top"></picture>
 
 </details>
 
-### Nyxuri Shell（开发中）
-
-还在全力赶工中——先把新 Quickshell 桌面里已经做出来的几个小组件摆出来看看：
+<a id="nyxuri-shell开发中"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-shell-dark.svg"><img src="docs/expressive/zh-shell-light.svg" alt="Nyxuri Shell（开发中） 还在全力赶工中——先把新 Quickshell 桌面里已经做出来的几个小组件摆出来看看：" width="100%" align="top"></picture>
 
 <table>
 <tr>
@@ -97,17 +59,26 @@ NyxMellow 输入法皮肤、Fastfetch、Kitty、Starship、Greeter、Zed、壁�
 </tr>
 </table>
 
-## 安装
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/wave-dark.svg"><img src="docs/expressive/wave-light.svg" alt="" width="100%" align="top"></picture>
+
+<a id="安装"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-installation-dark.svg"><img src="docs/expressive/zh-installation-light.svg" alt="安装" width="100%" align="top"></picture>
 
 > [!WARNING]
 > `main` 分支正在激进开发。想要稳定的话，建议用最新的 [Release](https://github.com/ech678/Nyxuri/releases)。Nyxuri Shell 也远没完工，外观和架构都还会大改，暂不推荐日用。
 
-**从 AUR 安装（推荐）**
+<div align="left">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-aur-dark.svg"><img src="docs/expressive/zh-aur-light.svg" alt="从 AUR 安装（推荐）" width="100%" align="top"></picture>
 
 ```bash
 paru -S nyxuri-git        # nyxuri 本体，不含桌面软件
+```
+
+```bash
 nyxuri                    # 打开面板，挑插件装桌面
 ```
+
+</div>
 
 > [!TIP]
 > 安装即进入系统包模式：更新交给 pacman。桌面软件不捆绑——启用哪个插件才装它需要的软件。自动支持 Shelly、paru、yay；都没有时，装 AUR 包前会先问你，并从官方仓库代装一个（CachyOS 优先 Shelly）。
@@ -127,20 +98,25 @@ cd nyxuri-git && makepkg -si
 
 </details>
 
-**从 Git 仓库安装（开发）**
+<div align="left">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-git-dark.svg"><img src="docs/expressive/zh-git-light.svg" alt="从 Git 仓库安装（开发）" width="100%" align="top"></picture>
 
 ```bash
 # 浅克隆：只拉最新快照；要完整历史去掉 --depth 1
 git clone --depth 1 https://github.com/ech678/Nyxuri.git ~/Nyxuri
 cd ~/Nyxuri && ./install.sh
+```
 
+```bash
 # 或独立在线安装
 curl -fsSL --connect-timeout 10 https://raw.githubusercontent.com/ech678/Nyxuri/main/install.sh | bash
 ```
 
-## 上手
+</div>
 
-直接运行 `nyxuri` 打开交互面板（概览 / 插件 / 形态 / 系统），或者按需使用下面的动词：
+<div align="left">
+<a id="上手"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-usage-dark.svg"><img src="docs/expressive/zh-usage-light.svg" alt="上手 直接运行 nyxuri 打开交互面板（概览 / 插件 / 形态 / 系统），或者按需使用下面的动词：" width="100%" align="top"></picture>
 
 ```bash
 nyxuri list                    # 所有插件和开关状态
@@ -150,27 +126,23 @@ nyxuri use <插件> <形态>       # 切换形态
 nyxuri doctor                  # 看看哪里不对
 ```
 
+</div>
+
 > [!NOTE]
 > 自己的修改放进名字带 `__custom__` 的文件或目录（比如 `__custom__.kdl`、`__custom__.conf`），或者写在 `monitor.kdl` 里。更新和切换形态都不会碰它们。
 
-## 文档
+<p align="center"><a id="文档"></a><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-doc-0-dark.svg"><img src="docs/expressive/zh-doc-0-light.svg" alt="文档 主题 内容" width="100%" align="top"></picture><a href="https://github.com/ech678/Nyxuri/wiki/Configuration-zh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-doc-1-dark.svg"><img src="docs/expressive/zh-doc-1-light.svg" alt="配置与自定义 插件怎么组织，你的修改怎么保留" width="100%" align="top"></picture></a><a href="https://github.com/ech678/Nyxuri/wiki/Forms-zh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-doc-2-dark.svg"><img src="docs/expressive/zh-doc-2-light.svg" alt="形态 官方形态、槽位轴、自己写形态" width="100%" align="top"></picture></a><a href="https://github.com/ech678/Nyxuri/wiki/Keybindings-zh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-doc-3-dark.svg"><img src="docs/expressive/zh-doc-3-light.svg" alt="快捷键 全部按键，以及转接是怎么工作的" width="100%" align="top"></picture></a><a href="https://github.com/ech678/Nyxuri/wiki/CLI-Reference-zh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-doc-4-dark.svg"><img src="docs/expressive/zh-doc-4-light.svg" alt="CLI 命令手册 所有命令" width="100%" align="top"></picture></a><a href="https://github.com/ech678/Nyxuri/wiki/Troubleshooting-zh"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-doc-5-dark.svg"><img src="docs/expressive/zh-doc-5-light.svg" alt="故障排除 进不去桌面、双显卡花屏、主题没生效" width="100%" align="top"></picture></a></p>
 
-| 主题 | 内容 |
-| :--- | :--- |
-| [配置与自定义](https://github.com/ech678/Nyxuri/wiki/Configuration-zh) | 插件怎么组织，你的修改怎么保留 |
-| [形态](https://github.com/ech678/Nyxuri/wiki/Forms-zh) | 官方形态、槽位轴、自己写形态 |
-| [快捷键](https://github.com/ech678/Nyxuri/wiki/Keybindings-zh) | 全部按键，以及转接是怎么工作的 |
-| [CLI 命令手册](https://github.com/ech678/Nyxuri/wiki/CLI-Reference-zh) | 所有命令 |
-| [故障排除](https://github.com/ech678/Nyxuri/wiki/Troubleshooting-zh) | 进不去桌面、双显卡花屏、主题没生效 |
-
-## 社区
+<a id="社区"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-community-dark.svg"><img src="docs/expressive/zh-community-light.svg" alt="社区" width="100%" align="top"></picture>
 
 **交流**：TG 频道 [@linux_ricing](https://t.me/linux_ricing) · QQ 群 `631425889` · 作者 QQ `2040244628`<br />
 **反馈与支持**：[GitHub Issues](https://github.com/ech678/Nyxuri/issues) · [爱发电](https://afdian.com/a/Echoes678)
 
-## 致谢
+<a id="致谢"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-thanks-dark.svg"><img src="docs/expressive/zh-thanks-light.svg" alt="致谢 特别感谢这几位，帮我做了很多杂活呢~❤️" width="100%" align="top"></picture>
 
-特别感谢这几位，帮我做了很多杂活呢~❤️
+<div align="center">
 
 <p>
 <a href="https://github.com/zhuhuaian"><img src="https://images.weserv.nl/?url=github.com/zhuhuaian.png&w=128&h=128&fit=cover&mask=circle" width="64" height="64" alt="@zhuhuaian" title="@zhuhuaian" /></a>
@@ -186,16 +158,22 @@ nyxuri doctor                  # 看看哪里不对
 <a href="https://github.com/ech678/Nyxuri/graphs/contributors"><img src="https://contrib.rocks/image?repo=ech678/Nyxuri" alt="贡献者" /></a>
 </p>
 
-**参考与借鉴**
+</div>
 
-- [RanXOM/glassy-niri](https://github.com/RanXOM/glassy-niri)：blur 效果
-- [SHORiN-KiWATA/shorin-niri](https://github.com/SHORiN-KiWATA/shorin-niri)：抄了很多！
-- [sanweiya/fcitx5-mellow-themes](https://github.com/sanweiya/fcitx5-mellow-themes)：NyxMellow 的圆角形状
-- [StarWhiteIsBusy/Round-Simple-Fcitx5-Skin](https://github.com/StarWhiteIsBusy/Round-Simple-Fcitx5-Skin)：NyxMellow 参考
-- [doctorlogix](https://github.com/doctorlogix)：官网设计借鉴
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-credits-dark.svg"><img src="docs/expressive/zh-credits-light.svg" alt="参考与借鉴" width="100%" align="top"></picture>
+
+<div align="left">
+<a href="https://github.com/RanXOM/glassy-niri"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-ref-0-dark.svg"><img src="docs/expressive/zh-ref-0-light.svg" alt="RanXOM/glassy-niri：blur 效果" width="100%" align="top"></picture></a>
+<a href="https://github.com/SHORiN-KiWATA/shorin-niri"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-ref-1-dark.svg"><img src="docs/expressive/zh-ref-1-light.svg" alt="SHORiN-KiWATA/shorin-niri：抄了很多！" width="100%" align="top"></picture></a>
+<a href="https://github.com/sanweiya/fcitx5-mellow-themes"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-ref-2-dark.svg"><img src="docs/expressive/zh-ref-2-light.svg" alt="sanweiya/fcitx5-mellow-themes：NyxMellow 的圆角形状" width="100%" align="top"></picture></a>
+<a href="https://github.com/StarWhiteIsBusy/Round-Simple-Fcitx5-Skin"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-ref-3-dark.svg"><img src="docs/expressive/zh-ref-3-light.svg" alt="StarWhiteIsBusy/Round-Simple-Fcitx5-Skin：NyxMellow 参考" width="100%" align="top"></picture></a>
+<a href="https://github.com/doctorlogix"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-ref-4-dark.svg"><img src="docs/expressive/zh-ref-4-light.svg" alt="doctorlogix：官网设计借鉴" width="100%" align="top"></picture></a>
+</div>
+
 - Nyxuri Shell 上游参考与复用：[Clavis](https://github.com/StatIndet/quickshell)、[end4-pC](https://github.com/pctrade/end4-pC)、[Caelestia](https://github.com/caelestia-dots/shell)、[iNiR](https://github.com/snowarch/inir)、[Omarchy](https://github.com/basecamp/omarchy)、[Noctalia](https://github.com/noctalia-dev/noctalia)、[dux-shell](https://github.com/duxlabs-dev/dux-shell)、[QmlMaterial](https://github.com/hypengw/QmlMaterial)、[Zen Browser](https://github.com/zen-browser/desktop)（详见 [shell/LICENSE](shell/LICENSE)）
 
-## 许可证
+<a id="许可证"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/zh-license-dark.svg"><img src="docs/expressive/zh-license-light.svg" alt="许可证" width="100%" align="top"></picture>
 
 本项目使用 [GPL-3.0-only](LICENSE)。Nyxuri Shell 的第三方归属与协议原文统一放在 [shell/LICENSE](shell/LICENSE)。随仓壁纸 `plugins/wallpapers/lawson_fuji.webp` 来自 Wallhaven，不包含在代码许可证范围内。
 
@@ -211,7 +189,7 @@ nyxuri doctor                  # 看看哪里不对
 
 </details>
 
----
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/expressive/wave-dark.svg"><img src="docs/expressive/wave-light.svg" alt="" width="100%" align="top"></picture>
 
 <div align="right">
 <a href="#readme-top">↑ 返回顶部</a>
